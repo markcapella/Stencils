@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+
+# Color styling.
+getColorCode() {
+    tput "$@" 2>/dev/null || true
+}
+
+COLOR_NORMAL=$(getColorCode sgr0)
+COLOR_BLACK=$(getColorCode setaf 0)
+COLOR_RED=$(getColorCode setaf 1)
+COLOR_GREEN=$(getColorCode setaf 2)
+COLOR_YELLOW=$(getColorCode setaf 3)
+COLOR_BLUE=$(getColorCode setaf 4)
+COLOR_MAGENTA=$(getColorCode setaf 5)
+COLOR_CYAN=$(getColorCode setaf 6)
+COLOR_WHITE=$(getColorCode setaf 7)
+
+TEXT_BOLD=$(getColorCode bold)
+
+##
+# installAptDeps
+#
+    rm -f "PRE_REQS_INSTALLED"
+
+    if ! command -v apt >/dev/null 2>&1; then
+        if command -v dnf >/dev/null 2>&1; then
+            echo
+            echo -e "${COLOR_RED}""You need to use the ./installDnfDeps"\
+                "script instead.""${COLOR_NORMAL}"
+            exit 1
+        fi
+        echo -e "${COLOR_RED}""ERROR: APT package manager not found."\
+            "${COLOR_NORMAL}"
+        exit 1
+    fi
+
+    echo
+    echo -e "${COLOR_GREEN}""Installing Apt package dependencies."\
+        "${COLOR_NORMAL}"
+
+    UBUNTU_VERSION=$(. /etc/os-release; printf '%s' "$VERSION_ID")
+
+    LXQT_DEV_PACKAGE="liblxqt1-dev"
+    if (( ${UBUNTU_VERSION/./} >= 2510 )); then
+        LXQT_DEV_PACKAGE="liblxqt2-dev"
+    fi
+
+    PACKAGES=(cmake git build-essential pkg-config ninja-build wmctrl
+        glslc qt6-base-dev libtbb-dev libpng-dev libvulkan-dev libx11-dev
+        "$LXQT_DEV_PACKAGE" libxft-dev libxfixes-dev libxrender-dev
+        libxext-dev libxcomposite-dev libglib2.0-dev libdbus-1-dev
+        libfontconfig1-dev libfreetype-dev libxkbcommon-dev
+    )
+
+    sudo apt-get update
+    sudo apt-get install -y "${PACKAGES[@]}"
+
+    echo "true" > "PRE_REQS_INSTALLED"
+
+    echo -e "${COLOR_GREEN}""Apt package dependencies installed."\
+        "${COLOR_NORMAL}"

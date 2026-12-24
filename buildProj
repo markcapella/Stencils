@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+
+# Color styling.
+getColorCode() {
+    tput "$@" 2>/dev/null || true
+}
+
+COLOR_NORMAL=$(getColorCode sgr0)
+COLOR_BLACK=$(getColorCode setaf 0)
+COLOR_RED=$(getColorCode setaf 1)
+COLOR_GREEN=$(getColorCode setaf 2)
+COLOR_YELLOW=$(getColorCode setaf 3)
+COLOR_BLUE=$(getColorCode setaf 4)
+COLOR_MAGENTA=$(getColorCode setaf 5)
+COLOR_CYAN=$(getColorCode setaf 6)
+COLOR_WHITE=$(getColorCode setaf 7)
+
+TEXT_BOLD=$(getColorCode bold)
+
+##
+# buildProj
+#
+    echo
+    echo -e "${COLOR_GREEN}""Building project.""${COLOR_NORMAL}"
+
+    PROJ="${1:-build}"
+    if [ ! "$PROJ" == "$1" ]; then
+        echo
+        echo -e "${COLOR_YELLOW}""   Assumes project as :"\
+            "$PROJ""${COLOR_NORMAL}"
+    fi
+
+    # Check for installed dependencies.
+    if [ ! -f "PRE_REQS_INSTALLED" ]; then
+        echo
+        echo -e "${COLOR_RED}Install the project dependencies.${COLOR_NORMAL}"
+        echo
+        echo -e "${COLOR_GREEN}   For debian / Apt use:"\
+            "./installAptDeps${COLOR_NORMAL}"
+        echo -e "${COLOR_GREEN}   For Fedora / Dnf use:"\
+            "./installDnfDeps${COLOR_NORMAL}"
+        echo
+        RESULT="1"
+        exit "$RESULT"
+    fi
+
+    if [ ! -d "$PROJ" ]; then
+        ./startProj "$PROJ"
+        echo
+    fi
+
+    cmake --build "$PROJ"
+    RESULT=$?
+
+    echo
+    echo -e "${COLOR_GREEN}""Build complete.""${COLOR_NORMAL}"
+    exit "$RESULT"

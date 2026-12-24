@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+
+# Color styling.
+getColorCode() {
+    tput "$@" 2>/dev/null || true
+}
+
+COLOR_NORMAL=$(getColorCode sgr0)
+COLOR_BLACK=$(getColorCode setaf 0)
+COLOR_RED=$(getColorCode setaf 1)
+COLOR_GREEN=$(getColorCode setaf 2)
+COLOR_YELLOW=$(getColorCode setaf 3)
+COLOR_BLUE=$(getColorCode setaf 4)
+COLOR_MAGENTA=$(getColorCode setaf 5)
+COLOR_CYAN=$(getColorCode setaf 6)
+COLOR_WHITE=$(getColorCode setaf 7)
+
+TEXT_BOLD=$(getColorCode bold)
+
+##
+# installDnfDeps
+#
+    rm -f "PRE_REQS_INSTALLED"
+
+    if ! command -v dnf >/dev/null 2>&1; then
+        if command -v apt >/dev/null 2>&1; then
+            echo
+            echo -e "${COLOR_RED}""You need to use the ./installAptDeps"\
+                "script instead.""${COLOR_NORMAL}"
+            exit 1
+        fi
+        echo -e "${COLOR_RED}""ERROR: DNF package manager not found."\
+            "${COLOR_NORMAL}"
+        exit 1
+    fi
+
+    echo
+    echo -e "${COLOR_GREEN}""Installing Dnf package dependencies."\
+        "${COLOR_NORMAL}"
+
+    PACKAGES=(cmake git gcc gcc-c++ make pkgconf-pkg-config ninja-build
+        wmctrl glslc qt6-qtbase-devel tbb-devel libpng-devel vulkan-headers
+        libX11-devel liblxqt-devel libXft-devel libXfixes-devel
+        libXrender-devel libXext-devel libXcomposite-devel glib2-devel
+        dbus-devel fontconfig-devel freetype-devel libxkbcommon-devel
+    )
+
+    sudo dnf install -y "${PACKAGES[@]}"
+
+    echo "true" > "PRE_REQS_INSTALLED"
+
+    echo -e "${COLOR_GREEN}""Dnf package dependencies installed."\
+        "${COLOR_NORMAL}"

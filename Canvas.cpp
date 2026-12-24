@@ -1,0 +1,1526 @@
+
+#include "Global.h"
+
+/**
+ * Canvas constructor.
+ */
+Canvas::Canvas(Window window) {
+
+    mWindow = window;
+}
+
+/**
+ * Canvas destructor.
+ */
+Canvas::~Canvas() {
+    uninitCanvas();
+}
+
+/**
+ * Init method for Vulkan graphics tools.
+ */
+bool
+Canvas::initCanvas() {
+    if (mInitialized) {
+        return true;
+    }
+
+    mCanvasWidth = mSettingsHelper->getCanvasWidth();
+    mCanvasHeight = mSettingsHelper->getCanvasHeight();
+
+    const QList<int> ROSE_STEPS { 1, 2, 4, 10, 15, 20 };
+    const int ROSE_SPEED = mSettingsHelper->getIntSetting(
+        SettingsHelper::ANIMATION_VOLATILITY);
+    mRoseStep = ROSE_STEPS.at(ROSE_SPEED);
+
+    const QList<int> ROSE_TRAIL_LENGTHS { 480, 360, 250, 288, 288, 288 };
+    mRoseTrailLength = ROSE_TRAIL_LENGTHS.at(ROSE_SPEED);
+
+    try {
+        // Vulkan Instance.
+        VkApplicationInfo appInfo{};
+        appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+        appInfo.apiVersion = VK_API_VERSION_1_3;
+
+        const char* instanceExtensions[] = {
+            VK_KHR_SURFACE_EXTENSION_NAME,
+            VK_KHR_XLIB_SURFACE_EXTENSION_NAME
+        };
+
+        VkInstanceCreateInfo instanceInfo{};
+        instanceInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+        instanceInfo.pApplicationInfo = &appInfo;
+        instanceInfo.enabledExtensionCount = 2;
+        instanceInfo.ppEnabledExtensionNames = instanceExtensions;
+
+        if (vkCreateInstance(&instanceInfo, nullptr, &mInstance)
+            != VK_SUCCESS) {
+            cout << "Failed to create Vulkan instance." << endl;
+            uninitCanvas();
+            return false;
+        }
+
+        // Vulkan Xlib Surface.
+        VkXlibSurfaceCreateInfoKHR surfaceInfo{};
+        surfaceInfo.sType = VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR;
+        surfaceInfo.dpy = mDisplay;
+        surfaceInfo.window = mWindow;
+
+        if (vkCreateXlibSurfaceKHR(mInstance, &surfaceInfo, nullptr,
+            &mSurface) != VK_SUCCESS) {
+            cout << "Failed to create Vulkan surface." << endl;
+            uninitCanvas();
+            return false;
+        }
+
+        // Physical Device.
+        unsigned deviceCount = 0;
+        vkEnumeratePhysicalDevices(mInstance, &deviceCount, nullptr);
+
+        if (deviceCount == 0) {
+            cout << "No Vulkan physical devices found." << endl;
+            uninitCanvas();
+            return false;
+        }
+
+        vector<VkPhysicalDevice> physicalDevices(deviceCount);
+        vkEnumeratePhysicalDevices(mInstance, &deviceCount,
+            physicalDevices.data());
+
+        mPhysicalDevice = physicalDevices[0];
+
+        // Graphics Queue Family.
+        unsigned queueFamilyCount = 0;
+        vkGetPhysicalDeviceQueueFamilyProperties(mPhysicalDevice,
+            &queueFamilyCount, nullptr);
+
+        vector<VkQueueFamilyProperties> queueFamilies(queueFamilyCount);
+        vkGetPhysicalDeviceQueueFamilyProperties(mPhysicalDevice,
+            &queueFamilyCount, queueFamilies.data());
+
+        for (unsigned i = 0; i < queueFamilyCount; i++) {
+            VkBool32 presentSupport = false;
+            vkGetPhysicalDeviceSurfaceSupportKHR(mPhysicalDevice, i,
+                mSurface, &presentSupport);
+
+            if ((queueFamilies[i].queueFlags &
+                VK_QUEUE_GRAPHICS_BIT) && presentSupport) {
+                mGraphicsQueueFamilyIndex = i;
+                break;
+            }
+        }
+
+        if (mGraphicsQueueFamilyIndex < 0) {
+            cout << "No suitable graphics queue family found." << endl;
+            uninitCanvas();
+            return false;
+        }
+
+        // Logical Device.
+        const float QUEUE_PRIORITY = 1.0f;
+
+        VkDeviceQueueCreateInfo queueInfo{};
+        queueInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+        queueInfo.queueFamilyIndex = mGraphicsQueueFamilyIndex;
+        queueInfo.queueCount = 1;
+        queueInfo.pQueuePriorities = &QUEUE_PRIORITY;
+
+        VkPhysicalDeviceDynamicRenderingFeatures dynamicRendering{};
+        dynamicRendering.sType =
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES;
+        dynamicRendering.dynamicRendering = true;
+
+        const char* deviceExtensions[] = {
+            VK_KHR_SWAPCHAIN_EXTENSION_NAME
+        };
+
+        VkDeviceCreateInfo deviceInfo{};
+        deviceInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+        deviceInfo.pNext = &dynamicRendering;
+        deviceInfo.queueCreateInfoCount = 1;
+        deviceInfo.pQueueCreateInfos = &queueInfo;
+        deviceInfo.enabledExtensionCount = 1;
+        deviceInfo.ppEnabledExtensionNames = deviceExtensions;
+
+        if (vkCreateDevice(mPhysicalDevice, &deviceInfo, nullptr,
+            &mDevice) != VK_SUCCESS) {
+            cout << "Failed to create Vulkan device." << endl;
+            uninitCanvas();
+            return false;
+        }
+
+        vkGetDeviceQueue(mDevice, mGraphicsQueueFamilyIndex, 0,
+            &mGraphicsQueue);
+
+        // Swapchain.
+        if (!createSwapchain()) {
+            uninitCanvas();
+            return false;
+        }
+
+        initializeRose();
+        if (!createRoseBuffer()) {
+            uninitCanvas();
+            return false;
+        }
+
+        // Pipeline Layout.
+        VkPushConstantRange pushConstantRange{};
+        pushConstantRange.stageFlags =
+            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+        pushConstantRange.offset = 0;
+        pushConstantRange.size = sizeof(PushConstants);
+
+        VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
+        pipelineLayoutInfo.sType =
+            VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+        pipelineLayoutInfo.pushConstantRangeCount = 1;
+        pipelineLayoutInfo.pPushConstantRanges = &pushConstantRange;
+
+        if (vkCreatePipelineLayout(mDevice, &pipelineLayoutInfo, nullptr,
+            &mPipelineLayout) != VK_SUCCESS) {
+            cout << "Failed to create Vulkan pipeline layout." << endl;
+            uninitCanvas();
+            return false;
+        }
+
+        // Shader Modules.
+        mRoseVertShaderModule = getShaderModule(getShaderFile(
+            "roseShader.vert.spv"));
+        mRoseFragShaderModule = getShaderModule(getShaderFile(
+            "roseShader.frag.spv"));
+
+        mGlowVertShaderModule = getShaderModule(getShaderFile(
+            "glow.vert.spv"));
+        mGlowFragShaderModule = getShaderModule(getShaderFile(
+            "glow.frag.spv"));
+
+        if (mRoseVertShaderModule == VK_NULL_HANDLE ||
+            mRoseFragShaderModule == VK_NULL_HANDLE ||
+            mGlowVertShaderModule == VK_NULL_HANDLE ||
+            mGlowFragShaderModule == VK_NULL_HANDLE) {
+            cout << "Failed to create Vulkan shader modules." << endl;
+            uninitCanvas();
+            return false;
+        }
+
+        // Graphics Pipeline.
+        VkPipelineShaderStageCreateInfo shaderStages[2]{};
+
+        shaderStages[0].sType =
+            VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        shaderStages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+        shaderStages[0].module = mRoseVertShaderModule;
+        shaderStages[0].pName = "main";
+
+        shaderStages[1].sType =
+            VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+        shaderStages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+        shaderStages[1].module = mRoseFragShaderModule;
+        shaderStages[1].pName = "main";
+
+        VkVertexInputBindingDescription vertexBinding{};
+        vertexBinding.binding = 0;
+        vertexBinding.stride = sizeof(RoseDot);
+        vertexBinding.inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
+
+        VkVertexInputAttributeDescription vertexAttributes[2]{};
+
+        vertexAttributes[0].location = 0;
+        vertexAttributes[0].binding = 0;
+        vertexAttributes[0].format = VK_FORMAT_R32G32_SFLOAT;
+        vertexAttributes[0].offset = 0;
+
+        vertexAttributes[1].location = 1;
+        vertexAttributes[1].binding = 0;
+        vertexAttributes[1].format = VK_FORMAT_R32G32B32_SFLOAT;
+        vertexAttributes[1].offset = sizeof(float) * 2;
+
+        VkPipelineVertexInputStateCreateInfo vertexInput{};
+        vertexInput.sType =
+            VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+        vertexInput.vertexBindingDescriptionCount = 1;
+        vertexInput.pVertexBindingDescriptions = &vertexBinding;
+        vertexInput.vertexAttributeDescriptionCount = 2;
+        vertexInput.pVertexAttributeDescriptions = vertexAttributes;
+
+        VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
+        inputAssembly.sType =
+            VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+        inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+
+        VkPipelineViewportStateCreateInfo viewportState{};
+        viewportState.sType =
+            VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+        viewportState.viewportCount = 1;
+        viewportState.scissorCount = 1;
+
+        VkDynamicState dynamicStates[] = {
+            VK_DYNAMIC_STATE_VIEWPORT,
+            VK_DYNAMIC_STATE_SCISSOR
+        };
+
+        VkPipelineDynamicStateCreateInfo dynamicState{};
+        dynamicState.sType =
+            VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+        dynamicState.dynamicStateCount = 2;
+        dynamicState.pDynamicStates = dynamicStates;
+
+        VkPipelineRasterizationStateCreateInfo rasterizer{};
+        rasterizer.sType =
+            VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+        rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
+        rasterizer.cullMode = VK_CULL_MODE_NONE;
+        rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+        rasterizer.lineWidth = 1.0f;
+
+        VkPipelineMultisampleStateCreateInfo multisampling{};
+        multisampling.sType =
+            VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+        multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+
+        VkPipelineColorBlendAttachmentState colorBlendAttachment{};
+        colorBlendAttachment.blendEnable = true;
+        colorBlendAttachment.srcColorBlendFactor =
+            VK_BLEND_FACTOR_SRC_ALPHA;
+        colorBlendAttachment.dstColorBlendFactor =
+            VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        colorBlendAttachment.colorBlendOp = VK_BLEND_OP_ADD;
+        colorBlendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+        colorBlendAttachment.dstAlphaBlendFactor =
+            VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+        colorBlendAttachment.alphaBlendOp = VK_BLEND_OP_ADD;
+        colorBlendAttachment.colorWriteMask =
+            VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+            VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+
+        VkPipelineColorBlendStateCreateInfo colorBlending{};
+        colorBlending.sType =
+            VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+        colorBlending.attachmentCount = 1;
+        colorBlending.pAttachments = &colorBlendAttachment;
+
+        VkPipelineRenderingCreateInfo pipelineRendering{};
+        pipelineRendering.sType =
+            VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+        pipelineRendering.colorAttachmentCount = 1;
+        VkFormat colorFormat = VK_FORMAT_B8G8R8A8_UNORM;
+        pipelineRendering.pColorAttachmentFormats = &colorFormat;
+
+        VkGraphicsPipelineCreateInfo pipelineInfo{};
+        pipelineInfo.sType =
+            VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+        pipelineInfo.pNext = &pipelineRendering;
+        pipelineInfo.stageCount = 2;
+        pipelineInfo.pStages = shaderStages;
+        pipelineInfo.pVertexInputState = &vertexInput;
+        pipelineInfo.pInputAssemblyState = &inputAssembly;
+        pipelineInfo.pViewportState = &viewportState;
+        pipelineInfo.pRasterizationState = &rasterizer;
+        pipelineInfo.pMultisampleState = &multisampling;
+        pipelineInfo.pColorBlendState = &colorBlending;
+        pipelineInfo.pDynamicState = &dynamicState;
+        pipelineInfo.layout = mPipelineLayout;
+
+        // Create Graphics pipeline.
+        if (vkCreateGraphicsPipelines(mDevice, VK_NULL_HANDLE, 1,
+            &pipelineInfo, nullptr, &mGraphicsPipeline) != VK_SUCCESS) {
+            cout << "Failed to create Vulkan graphics pipeline." << endl;
+            uninitCanvas();
+            return false;
+        }
+
+        // Background Glow Pipeline.
+        if (!createGlowPipeline()) {
+            uninitCanvas();
+            return false;
+        }
+
+        // Command Pool.
+        VkCommandPoolCreateInfo commandPoolInfo{};
+        commandPoolInfo.sType =
+            VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+        commandPoolInfo.flags =
+            VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+        commandPoolInfo.queueFamilyIndex = mGraphicsQueueFamilyIndex;
+
+        if (vkCreateCommandPool(mDevice, &commandPoolInfo, nullptr,
+            &mCommandPool) != VK_SUCCESS) {
+            cout << "Failed to create Vulkan command pool." << endl;
+            uninitCanvas();
+            return false;
+        }
+
+        // Command Buffer.
+        VkCommandBufferAllocateInfo commandBufferInfo{};
+        commandBufferInfo.sType =
+            VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+        commandBufferInfo.commandPool = mCommandPool;
+        commandBufferInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        commandBufferInfo.commandBufferCount = 1;
+
+        if (vkAllocateCommandBuffers(mDevice, &commandBufferInfo,
+            &mCommandBuffer) != VK_SUCCESS) {
+            cout << "Failed to allocate Vulkan command buffer." << endl;
+            uninitCanvas();
+            return false;
+        }
+
+        // Synchronization Objects.
+        VkSemaphoreCreateInfo semaphoreInfo{};
+        semaphoreInfo.sType =
+            VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+
+        if (vkCreateSemaphore(mDevice, &semaphoreInfo, nullptr,
+            &mImageAvailableSemaphore) != VK_SUCCESS) {
+            cout << "Failed to create image available semaphore." << endl;
+            uninitCanvas();
+            return false;
+        }
+
+        // Render Finished Semaphores.
+        mRenderFinishedSemaphores.resize(mSwapchainImages.size());
+        for (unsigned i = 0; i < mRenderFinishedSemaphores.size(); i++) {
+            if (vkCreateSemaphore(mDevice, &semaphoreInfo, nullptr,
+                &mRenderFinishedSemaphores[i]) != VK_SUCCESS) {
+                cout << "Failed to create render finished semaphore."
+                    << endl;
+                uninitCanvas();
+                return false;
+            }
+        }
+
+        VkFenceCreateInfo fenceInfo{};
+        fenceInfo.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        fenceInfo.flags = VK_FENCE_CREATE_SIGNALED_BIT;
+
+        if (vkCreateFence(mDevice, &fenceInfo, nullptr,
+            &mInFlightFence) != VK_SUCCESS) {
+            cout << "Failed to create Vulkan fence." << endl;
+            uninitCanvas();
+            return false;
+        }
+
+        mInitialized = true;
+        return true;
+
+    } catch (const exception& e) {
+        cout << "Vulkan initialization exception: " << e.what() << endl;
+        uninitCanvas();
+        return false;
+    }
+}
+
+/**
+ * Draw the canvas.
+ */
+bool
+Canvas::drawCanvas() {
+    // Init on first draw. Careful, it can fail.
+    if (!mInitialized) {
+        initCanvas();
+        if (!mInitialized) {
+            // Terminate.
+            cout << TIMESTAMP << " : " << APP_NAME << " : Fatal, Vulkan "
+                "failed initialization." << XCOLOR_NORMAL << endl;
+            return false;
+        }
+    }
+
+    const float BACKGROUND_SIZE = mSettingsHelper->getIntSetting(
+        SettingsHelper::BACKGROUND_SIZE) - 70; // Use 0 - 30;
+    const float GLOW_RADIUS = 0.45f + BACKGROUND_SIZE / 100.0f;
+
+    // Render frame, after wait for timeout value of 5 seconds.
+    const unsigned long long FENCE_TIMEOUT_NS = 5000000000ULL;
+    const VkResult WAIT_FENCE_RESULT = vkWaitForFences(mDevice, 1,
+        &mInFlightFence, VK_TRUE, FENCE_TIMEOUT_NS);
+    if (WAIT_FENCE_RESULT == VK_TIMEOUT) {
+        // Ignore.
+        return true;
+    }
+    if (WAIT_FENCE_RESULT != VK_SUCCESS) {
+        // Warn.
+        cout << TIMESTAMP << " : " << APP_NAME << " : vkWaitForFences "
+            "failed: " << WAIT_FENCE_RESULT << "." << endl;
+        return true;
+    }
+
+    // Acquire a swapchain image, with a finite timeout.
+    uint32_t imageIndex = 0;
+    const VkResult ACQUIRE_RESULT = vkAcquireNextImageKHR(mDevice,
+        mSwapchain, FENCE_TIMEOUT_NS, mImageAvailableSemaphore,
+        VK_NULL_HANDLE, &imageIndex);
+
+    if (ACQUIRE_RESULT == VK_TIMEOUT) {
+        // Ignore.
+        return true;
+    }
+    if (ACQUIRE_RESULT == VK_ERROR_SURFACE_LOST_KHR) {
+        // Terminate.
+        cout << TIMESTAMP << " : " << APP_NAME <<
+            " : Fatal, Vulkan surface lost." << endl;
+        return false;
+    }
+    if (ACQUIRE_RESULT == VK_ERROR_OUT_OF_DATE_KHR) {
+        if (!recreateSwapchain()) {
+            cout << TIMESTAMP << " : " << APP_NAME <<
+                " : Swapchain failed recreation." << endl;
+            return false;
+        }
+
+        return true;
+    }
+
+    bool recreateAfterPresent = false;
+
+    if (ACQUIRE_RESULT == VK_SUBOPTIMAL_KHR) {
+        recreateAfterPresent = true;
+    }
+    else if (ACQUIRE_RESULT != VK_SUCCESS) {
+        // Warn.
+        cout << TIMESTAMP << " : " << APP_NAME <<
+            " : vkAcquireNextImageKHR failed: " << ACQUIRE_RESULT <<
+            "." << endl;
+        return true;
+    }
+
+    // Update Rose animation.
+    updateRose();
+
+    // Copy historical dots in chronological order.
+    RoseDot* mappedDots = reinterpret_cast<RoseDot*>(
+        mRoseMappedMemory);
+
+    for (unsigned i = 0; i < mRoseDotCount; i++) {
+        const unsigned DOT_INDEX = (mRoseHead + mRoseTrailLength -
+            mRoseDotCount + i) % mRoseTrailLength;
+        mappedDots[i] = mRoseDots[DOT_INDEX];
+    }
+
+    // After render frame.
+    if (vkResetCommandBuffer(mCommandBuffer, 0) != VK_SUCCESS) {
+        cout << TIMESTAMP << " : " << APP_NAME <<
+            " : vkResetCommandBuffer failed." << endl;
+        return false;
+    }
+
+    VkCommandBufferBeginInfo beginInfo{};
+    beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+
+    if (vkBeginCommandBuffer(mCommandBuffer, &beginInfo) !=
+        VK_SUCCESS) {
+        cout << TIMESTAMP << " : " << APP_NAME <<
+            " : vkBeginCommandBuffer failed." << endl;
+        return false;
+    }
+
+    VkImageMemoryBarrier barrier{};
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    barrier.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    barrier.srcAccessMask = 0;
+    barrier.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    barrier.image = mSwapchainImages[imageIndex];
+    barrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+
+    vkCmdPipelineBarrier(mCommandBuffer,
+        VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+        0, 0, nullptr, 0, nullptr, 1, &barrier);
+
+    // Define rendering attachment info & color attachment.
+    VkRenderingAttachmentInfo colorAttachment{};
+    colorAttachment.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    colorAttachment.imageView = mSwapchainImageViews[imageIndex];
+    colorAttachment.imageLayout =
+        VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    colorAttachment.clearValue.color = {0.0f, 0.0f, 0.0f, 0.0f};
+
+    VkRenderingInfo renderingInfo{};
+    renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    renderingInfo.renderArea = {{0, 0}, {mCanvasWidth, mCanvasHeight}};
+    renderingInfo.layerCount = 1;
+    renderingInfo.colorAttachmentCount = 1;
+    renderingInfo.pColorAttachments = &colorAttachment;
+
+    // Set viewport and scissor.
+    VkViewport viewport{};
+    viewport.width = mCanvasWidth;
+    viewport.height = mCanvasHeight;
+    viewport.minDepth = 0.0f;
+    viewport.maxDepth = 1.0f;
+
+    VkRect2D scissor{};
+    scissor.extent = {mCanvasWidth, mCanvasHeight};
+
+    vkCmdSetViewport(mCommandBuffer, 0, 1, &viewport);
+    vkCmdSetScissor(mCommandBuffer, 0, 1, &scissor);
+
+    vkCmdBeginRendering(mCommandBuffer, &renderingInfo);
+
+    const XRenderColor BACKGROUND_COLOR = mSettingsHelper->
+        getColorSetting(SettingsHelper::BACKGROUND_COLOR);
+    const int BACKGROUND_OPACITY = mSettingsHelper->
+        getIntSetting(SettingsHelper::BACKGROUND_OPACITY);
+
+    // Background Glow.
+    const bool IS_BACKGROUND_ENABLED = mSettingsHelper->getBoolSetting(
+        SettingsHelper::ENABLE_BACKGROUND);
+    if (IS_BACKGROUND_ENABLED) {
+        const GlowPushConstants GLOW_PUSH_CONSTANTS{
+            {0.5f, 0.5f}, GLOW_RADIUS,
+            static_cast<float>(BACKGROUND_OPACITY) / 255.0f,
+            { static_cast<float>(BACKGROUND_COLOR.red) / 65535.0f,
+              static_cast<float>(BACKGROUND_COLOR.green) / 65535.0f,
+              static_cast<float>(BACKGROUND_COLOR.blue) / 65535.0f,
+              1.0f
+            }
+        };
+        vkCmdBindPipeline(mCommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+            mGlowPipeline);
+        vkCmdPushConstants(mCommandBuffer, mGlowPipelineLayout,
+            VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(GlowPushConstants),
+            &GLOW_PUSH_CONSTANTS);
+        vkCmdDraw(mCommandBuffer, 6, 1, 0, 0);
+    }
+
+    // Rose pipeline.
+    vkCmdBindPipeline(mCommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+        mGraphicsPipeline);
+
+    VkDeviceSize vertexOffset = 0;
+    vkCmdBindVertexBuffers(mCommandBuffer, 0, 1, &mRoseBuffer,
+        &vertexOffset);
+
+    // Rose animation settings.
+    const float DOT_SIZE = mSettingsHelper->getIntSetting(
+        SettingsHelper::DOT_SIZE);
+
+    // Push constants.
+    const PushConstants PUSH_CONSTANTS{static_cast<float>(mCanvasWidth),
+        static_cast<float>(mCanvasHeight), 0.0f, DOT_SIZE, 0.0f
+    };
+
+    // Draw Rose trail.
+    vkCmdPushConstants(mCommandBuffer, mPipelineLayout,
+        VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+        0, sizeof(PushConstants), &PUSH_CONSTANTS);
+    vkCmdDraw(mCommandBuffer, 6, mRoseDotCount, 0, 0);
+
+    vkCmdEndRendering(mCommandBuffer);
+
+    barrier.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    barrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    barrier.dstAccessMask = 0;
+    vkCmdPipelineBarrier(mCommandBuffer,
+        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+        VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0,
+        nullptr, 0, nullptr, 1, &barrier);
+
+    if (vkEndCommandBuffer(mCommandBuffer) != VK_SUCCESS) {
+        cout << TIMESTAMP << " : " << APP_NAME <<
+            " : vkEndCommandBuffer failed." << endl;
+        return false;
+    }
+
+    VkSemaphore waitSemaphores[] = {mImageAvailableSemaphore};
+    VkPipelineStageFlags waitStages[] = {
+        VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
+    };
+
+    VkSemaphore signalSemaphores[] = {
+        mRenderFinishedSemaphores[imageIndex]
+    };
+
+    VkSubmitInfo submitInfo{};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submitInfo.waitSemaphoreCount = 1;
+    submitInfo.pWaitSemaphores = waitSemaphores;
+    submitInfo.pWaitDstStageMask = waitStages;
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &mCommandBuffer;
+    submitInfo.signalSemaphoreCount = 1;
+    submitInfo.pSignalSemaphores = signalSemaphores;
+
+    // Reset only after acquisition succeeds.
+    const VkResult RESET_FENCE_RESULT = vkResetFences(mDevice, 1,
+        &mInFlightFence);
+    if (RESET_FENCE_RESULT != VK_SUCCESS) {
+        // Warn.
+        cout << TIMESTAMP << " : " << APP_NAME <<
+            " : vkResetFences failed: " << RESET_FENCE_RESULT <<
+            "." << endl;
+        return false;
+    }
+
+    const VkResult SUBMIT_RESULT = vkQueueSubmit(mGraphicsQueue,
+        1, &submitInfo, mInFlightFence);
+    if (SUBMIT_RESULT != VK_SUCCESS) {
+        cout << TIMESTAMP << " : " << APP_NAME <<
+            " : vkQueueSubmit failed: " << SUBMIT_RESULT <<
+            "." << endl;
+        return false;
+    }
+
+    VkSwapchainKHR swapchains[] = {mSwapchain};
+
+    VkPresentInfoKHR presentInfo{};
+    presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+    presentInfo.waitSemaphoreCount = 1;
+    presentInfo.pWaitSemaphores = signalSemaphores;
+    presentInfo.swapchainCount = 1;
+    presentInfo.pSwapchains = swapchains;
+    presentInfo.pImageIndices = &imageIndex;
+
+    const VkResult PRESENT_RESULT = vkQueuePresentKHR(
+        mGraphicsQueue, &presentInfo);
+
+    if (recreateAfterPresent ||
+        PRESENT_RESULT == VK_ERROR_OUT_OF_DATE_KHR ||
+        PRESENT_RESULT == VK_SUBOPTIMAL_KHR) {
+        if (!recreateSwapchain()) {
+            cout << TIMESTAMP << " : " << APP_NAME <<
+                " : Swapchain failed recreation." << endl;
+            return false;
+        }
+
+        return true;
+    }
+
+    if (PRESENT_RESULT != VK_SUCCESS) {
+        cout << TIMESTAMP << " : " << APP_NAME <<
+            " : vkQueuePresentKHR failed: " << PRESENT_RESULT <<
+            "." << endl;
+        return false;
+    }
+
+    return true; // Success.
+}
+
+/**
+ * Uninit method for Vulkan graphics tools.
+ */
+void
+Canvas::uninitCanvas() {
+    if (mDevice != VK_NULL_HANDLE) {
+        // Wait for GPU work to complete.
+        // Wait for GPU work to complete.
+        const VkResult WAIT_IDLE_RESULT = vkDeviceWaitIdle(mDevice);
+        if (WAIT_IDLE_RESULT != VK_SUCCESS) {
+            cout << TIMESTAMP << " : " << APP_NAME <<
+                " : vkDeviceWaitIdle failed: " << WAIT_IDLE_RESULT <<
+                "." << endl;
+        }
+
+        // Rose Vertex Buffer.
+        if (mRoseMappedMemory != nullptr) {
+            vkUnmapMemory(mDevice, mRoseBufferMemory);
+            mRoseMappedMemory = nullptr;
+        }
+
+        if (mRoseBuffer != VK_NULL_HANDLE) {
+            vkDestroyBuffer(mDevice, mRoseBuffer, nullptr);
+            mRoseBuffer = VK_NULL_HANDLE;
+        }
+
+        if (mRoseBufferMemory != VK_NULL_HANDLE) {
+            vkFreeMemory(mDevice, mRoseBufferMemory, nullptr);
+            mRoseBufferMemory = VK_NULL_HANDLE;
+        }
+
+        // Synchronization primitives.
+        for (auto semaphore : mRenderFinishedSemaphores) {
+            if (semaphore != VK_NULL_HANDLE) {
+                vkDestroySemaphore(mDevice, semaphore, nullptr);
+            }
+        }
+        mRenderFinishedSemaphores.clear();
+
+        if (mImageAvailableSemaphore != VK_NULL_HANDLE) {
+            vkDestroySemaphore(mDevice, mImageAvailableSemaphore,
+                nullptr);
+            mImageAvailableSemaphore = VK_NULL_HANDLE;
+        }
+        if (mInFlightFence != VK_NULL_HANDLE) {
+            vkDestroyFence(mDevice, mInFlightFence, nullptr);
+            mInFlightFence = VK_NULL_HANDLE;
+        }
+
+        // Command Pool (automatically frees mCommandBuffer).
+        if (mCommandPool != VK_NULL_HANDLE) {
+            vkDestroyCommandPool(mDevice, mCommandPool, nullptr);
+            mCommandPool = VK_NULL_HANDLE;
+            mCommandBuffer = VK_NULL_HANDLE;
+        }
+
+        // Pipeline & Layout & Shaders.
+        if (mGraphicsPipeline != VK_NULL_HANDLE) {
+            vkDestroyPipeline(mDevice, mGraphicsPipeline, nullptr);
+            mGraphicsPipeline = VK_NULL_HANDLE;
+        }
+        if (mPipelineLayout != VK_NULL_HANDLE) {
+            vkDestroyPipelineLayout(mDevice, mPipelineLayout, nullptr);
+            mPipelineLayout = VK_NULL_HANDLE;
+        }
+        if (mRoseVertShaderModule != VK_NULL_HANDLE) {
+            vkDestroyShaderModule(mDevice, mRoseVertShaderModule, nullptr);
+            mRoseVertShaderModule = VK_NULL_HANDLE;
+        }
+        if (mRoseFragShaderModule != VK_NULL_HANDLE) {
+            vkDestroyShaderModule(mDevice, mRoseFragShaderModule, nullptr);
+            mRoseFragShaderModule = VK_NULL_HANDLE;
+        }
+
+        // Swapchain Image Views & Swapchain.
+        for (VkImageView imageView : mSwapchainImageViews) {
+            if (imageView != VK_NULL_HANDLE) {
+                vkDestroyImageView(mDevice, imageView, nullptr);
+            }
+        }
+        mSwapchainImageViews.clear();
+        mSwapchainImages.clear();
+
+        if (mSwapchain != VK_NULL_HANDLE) {
+            vkDestroySwapchainKHR(mDevice, mSwapchain, nullptr);
+            mSwapchain = VK_NULL_HANDLE;
+        }
+
+        // Background Glow Pipeline.
+        if (mGlowPipeline != VK_NULL_HANDLE) {
+            vkDestroyPipeline(mDevice, mGlowPipeline, nullptr);
+            mGlowPipeline = VK_NULL_HANDLE;
+        }
+
+        if (mGlowPipelineLayout != VK_NULL_HANDLE) {
+            vkDestroyPipelineLayout(mDevice, mGlowPipelineLayout, nullptr);
+            mGlowPipelineLayout = VK_NULL_HANDLE;
+        }
+
+        if (mGlowVertShaderModule != VK_NULL_HANDLE) {
+            vkDestroyShaderModule(mDevice, mGlowVertShaderModule, nullptr);
+            mGlowVertShaderModule = VK_NULL_HANDLE;
+        }
+
+        if (mGlowFragShaderModule != VK_NULL_HANDLE) {
+            vkDestroyShaderModule(mDevice, mGlowFragShaderModule, nullptr);
+            mGlowFragShaderModule = VK_NULL_HANDLE;
+        }
+
+        // Logical Device.
+        vkDestroyDevice(mDevice, nullptr);
+        mDevice = VK_NULL_HANDLE;
+        mGraphicsQueue = VK_NULL_HANDLE;
+        mGraphicsQueueFamilyIndex = -1;
+    }
+
+    // Surface & Instance.
+    if (mInstance != VK_NULL_HANDLE) {
+        if (mSurface != VK_NULL_HANDLE) {
+            vkDestroySurfaceKHR(mInstance, mSurface, nullptr);
+            mSurface = VK_NULL_HANDLE;
+        }
+        vkDestroyInstance(mInstance, nullptr);
+        mInstance = VK_NULL_HANDLE;
+    }
+
+    mInitialized = false;
+}
+
+/**
+ * Initialize Rose animation.
+ */
+void
+Canvas::initializeRose() {
+
+    mRoseCenterX = mCanvasWidth / 2.0f;
+    mRoseCenterY = mCanvasHeight / 2.0f;
+    mRoseRadius = floor(min(mRoseCenterX, mRoseCenterY) *
+        4.0f / 9.0f);
+
+    mRoseDots.assign(mRoseTrailLength, RoseDot{});
+    mRoseDotCount = 0;
+    mRoseHead = 0;
+
+    mRoseFrame = 0;
+    mRoseAngle = 0;
+    mRoseTransition = 0.0f;
+    mRoseOwed = 0.0;
+
+    // Initial parameters and random targets.
+    const int A_VALUES[] = {0, 1, 4, 9, 16};
+    uniform_int_distribution<int> A_DISTRIBUTION(0, 4);
+
+    mRoseA0 = A_VALUES[A_DISTRIBUTION(mRoseRandom)];
+    mRoseB0 = randomRoseB();
+    mRoseC0 = 0.0f;
+
+    mRoseA1 = A_VALUES[A_DISTRIBUTION(mRoseRandom)];
+    mRoseB1 = randomRoseB();
+    mRoseC1 = randomRoseC();
+
+    mRoseLastUpdate = chrono::steady_clock::now();
+}
+
+/**
+ * Generate a random Rose B parameter.
+ */
+float
+Canvas::randomRoseB() {
+
+    uniform_int_distribution<int> DISTRIBUTION(0, 63);
+    const int INDEX = DISTRIBUTION(mRoseRandom);
+    const int LOCAL_INDEX = INDEX % 32;
+
+    if (INDEX < 32) {
+        return (-128 + 16 * (LOCAL_INDEX / 2) +
+            4 * (LOCAL_INDEX % 2)) / 100.0f;
+    }
+
+    return (-120 + 16 * (LOCAL_INDEX / 2) +
+        4 * (LOCAL_INDEX % 2)) / 100.0f;
+}
+
+/**
+ * Generate a random Rose C parameter.
+ */
+float
+Canvas::randomRoseC() {
+
+    uniform_int_distribution<int> DISTRIBUTION(0, 31);
+    return mRoseRadius * sqrt(DISTRIBUTION(mRoseRandom)) *
+        10.0f / 57.0f;
+}
+
+/**
+ * Update Rose animation at 30 frames per second.
+ */
+void
+Canvas::updateRose() {
+
+    const auto NOW = chrono::steady_clock::now();
+    const double DELTA_TIME = chrono::duration<double>(
+        NOW - mRoseLastUpdate).count();
+    mRoseLastUpdate = NOW;
+    mRoseOwed = min(mRoseOwed + DELTA_TIME * 48.0, 4.0);
+
+    while (mRoseOwed >= 1.0) {
+        mRoseOwed -= 1.0;
+        updateRoseFrame();
+    }
+}
+
+/**
+ * Generate one Rose animation frame.
+ */
+void
+Canvas::updateRoseFrame() {
+
+    const float DEG = 0.02617993878f;
+    const float TWO_PI = 6.28318530718f;
+
+    const float A = mRoseA0 + (mRoseA1 - mRoseA0) * mRoseTransition;
+    const float B = mRoseB0 + (mRoseB1 - mRoseB0) * mRoseTransition;
+    const float C = mRoseC0 + (mRoseC1 - mRoseC0) * mRoseTransition;
+
+    // Generate the next figure.
+    for (unsigned k = 1; k * mRoseStep <= 240; k++) {
+        const float U = k * mRoseStep * DEG;
+        const unsigned TI = (mRoseAngle + k * mRoseStep) % 240;
+
+        // Quantized A angle from the original 128-step table.
+        const int DI = static_cast<int>(floor(
+            U * A * 128.0f / TWO_PI)) & 127;
+        const float ANG = DI * TWO_PI / 128.0f;
+        const float T = TI * DEG;
+
+        // Calculate dot position.
+        RoseDot DOT{};
+        DOT.x = mRoseCenterX + floor(C *
+            (B * sin(ANG) + sin(T)));
+        DOT.y = mRoseCenterY + floor(C *
+            (B * cos(ANG) + cos(T)));
+
+        // Calculate dot color.
+        const unsigned COLOR_INDEX = (
+            static_cast<unsigned>(floor(U * 50.0f / TWO_PI)) +
+            mRoseFrame) % 50;
+
+        if (COLOR_INDEX < 8) {
+            DOT.red = 1.0f;
+        }
+        else if (COLOR_INDEX < 16) {
+            DOT.red = 1.0f;
+            DOT.blue = 1.0f;
+        }
+        else if (COLOR_INDEX < 24) {
+            DOT.blue = 1.0f;
+        }
+        else if (COLOR_INDEX < 32) {
+            DOT.green = 1.0f;
+            DOT.blue = 1.0f;
+        }
+        else if (COLOR_INDEX < 41) {
+            DOT.green = 1.0f;
+        }
+        else {
+            DOT.red = 1.0f;
+            DOT.green = 1.0f;
+        }
+
+        // Store dot in the historical ring buffer.
+        mRoseDots[mRoseHead] = DOT;
+        mRoseHead = (mRoseHead + 1) % mRoseTrailLength;
+        if (mRoseDotCount < mRoseTrailLength) {
+            mRoseDotCount++;
+        }
+    }
+
+    // Advance parameter interpolation.
+    mRoseTransition += 0.004f;
+
+    if (mRoseTransition >= 0.999f) {
+        mRoseA0 = mRoseA1;
+        mRoseB0 = mRoseB1;
+        mRoseC0 = mRoseC1;
+
+        const int A_VALUES[] = {0, 1, 4, 9, 16};
+        uniform_int_distribution<int> A_DISTRIBUTION(0, 4);
+
+        mRoseA1 = A_VALUES[A_DISTRIBUTION(mRoseRandom)];
+        mRoseB1 = randomRoseB();
+        mRoseC1 = randomRoseC();
+
+        mRoseTransition = 0.0f;
+    }
+
+    // Advance animation frame and rotation.
+    mRoseFrame = (mRoseFrame + 1) % 50;
+    mRoseAngle = (mRoseAngle + 1) % 240;
+}
+
+/**
+ * Create the Rose vertex buffer.
+ */
+bool
+Canvas::createRoseBuffer() {
+
+    VkBufferCreateInfo bufferInfo{};
+    bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    bufferInfo.size = sizeof(RoseDot) * mRoseTrailLength;
+    bufferInfo.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+    bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+
+    if (vkCreateBuffer(mDevice, &bufferInfo, nullptr,
+        &mRoseBuffer) != VK_SUCCESS) {
+        cout << "Failed to create Rose vertex buffer." << endl;
+        return false;
+    }
+
+    VkMemoryRequirements memoryRequirements{};
+    vkGetBufferMemoryRequirements(mDevice, mRoseBuffer,
+        &memoryRequirements);
+
+    VkPhysicalDeviceMemoryProperties memoryProperties{};
+    vkGetPhysicalDeviceMemoryProperties(mPhysicalDevice,
+        &memoryProperties);
+
+    unsigned memoryTypeIndex = memoryProperties.memoryTypeCount;
+
+    for (unsigned i = 0; i < memoryProperties.memoryTypeCount; i++) {
+        const VkMemoryPropertyFlags FLAGS =
+            memoryProperties.memoryTypes[i].propertyFlags;
+
+        if ((memoryRequirements.memoryTypeBits & (1U << i)) &&
+            (FLAGS & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) &&
+            (FLAGS & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) {
+            memoryTypeIndex = i;
+            break;
+        }
+    }
+
+    if (memoryTypeIndex == memoryProperties.memoryTypeCount) {
+        cout << "No host visible coherent memory found for Rose."
+            << endl;
+        return false;
+    }
+
+    VkMemoryAllocateInfo allocationInfo{};
+    allocationInfo.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    allocationInfo.allocationSize = memoryRequirements.size;
+    allocationInfo.memoryTypeIndex = memoryTypeIndex;
+
+    if (vkAllocateMemory(mDevice, &allocationInfo, nullptr,
+        &mRoseBufferMemory) != VK_SUCCESS) {
+        cout << "Failed to allocate Rose vertex buffer memory." << endl;
+        return false;
+    }
+
+    if (vkBindBufferMemory(mDevice, mRoseBuffer,
+        mRoseBufferMemory, 0) != VK_SUCCESS) {
+        cout << "Failed to bind Rose vertex buffer memory." << endl;
+        return false;
+    }
+
+    if (vkMapMemory(mDevice, mRoseBufferMemory, 0, VK_WHOLE_SIZE,
+        0, &mRoseMappedMemory) != VK_SUCCESS) {
+        cout << "Failed to map Rose vertex buffer memory." << endl;
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * Create method for Vulkan background glow pipeline.
+ */
+bool
+Canvas::createGlowPipeline() {
+
+    // Pipeline Layout.
+    VkPushConstantRange pushConstantRange{};
+    pushConstantRange.stageFlags =
+        VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+    pushConstantRange.offset = 0;
+    pushConstantRange.size = sizeof(GlowPushConstants);
+
+    VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
+    pipelineLayoutInfo.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    pipelineLayoutInfo.pushConstantRangeCount = 1;
+    pipelineLayoutInfo.pPushConstantRanges = &pushConstantRange;
+
+    if (vkCreatePipelineLayout(mDevice, &pipelineLayoutInfo, nullptr,
+        &mGlowPipelineLayout) != VK_SUCCESS) {
+        cout << "Failed to create glow pipeline layout." << endl;
+        return false;
+    }
+
+    // Shader Modules.
+    mGlowVertShaderModule = getShaderModule(
+        getShaderFile("glow.vert.spv"));
+
+    mGlowFragShaderModule = getShaderModule(
+        getShaderFile("glow.frag.spv"));
+
+    if (mGlowVertShaderModule == VK_NULL_HANDLE ||
+        mGlowFragShaderModule == VK_NULL_HANDLE) {
+        cout << "Failed to create glow shader modules." << endl;
+        return false;
+    }
+
+    // Shader Stages.
+    VkPipelineShaderStageCreateInfo shaderStages[2]{};
+
+    shaderStages[0].sType =
+        VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    shaderStages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+    shaderStages[0].module = mGlowVertShaderModule;
+    shaderStages[0].pName = "main";
+
+    shaderStages[1].sType =
+        VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    shaderStages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    shaderStages[1].module = mGlowFragShaderModule;
+    shaderStages[1].pName = "main";
+
+    // Vertex Input.
+    VkPipelineVertexInputStateCreateInfo vertexInput{};
+    vertexInput.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+
+    // Input Assembly.
+    VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
+    inputAssembly.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+    inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+
+    // Viewport.
+    VkPipelineViewportStateCreateInfo viewportState{};
+    viewportState.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+    viewportState.viewportCount = 1;
+    viewportState.scissorCount = 1;
+
+    // Dynamic State.
+    VkDynamicState dynamicStates[] = {
+        VK_DYNAMIC_STATE_VIEWPORT,
+        VK_DYNAMIC_STATE_SCISSOR
+    };
+
+    VkPipelineDynamicStateCreateInfo dynamicState{};
+    dynamicState.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+    dynamicState.dynamicStateCount = 2;
+    dynamicState.pDynamicStates = dynamicStates;
+
+    // Rasterization.
+    VkPipelineRasterizationStateCreateInfo rasterizer{};
+    rasterizer.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+    rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
+    rasterizer.cullMode = VK_CULL_MODE_NONE;
+    rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    rasterizer.lineWidth = 1.0f;
+
+    // Multisampling.
+    VkPipelineMultisampleStateCreateInfo multisampling{};
+    multisampling.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+    multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+
+    // Color Blending.
+    VkPipelineColorBlendAttachmentState colorBlendAttachment{};
+    colorBlendAttachment.blendEnable = true;
+    colorBlendAttachment.srcColorBlendFactor =
+        VK_BLEND_FACTOR_SRC_ALPHA;
+    colorBlendAttachment.dstColorBlendFactor =
+        VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    colorBlendAttachment.colorBlendOp = VK_BLEND_OP_ADD;
+    colorBlendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    colorBlendAttachment.dstAlphaBlendFactor =
+        VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    colorBlendAttachment.alphaBlendOp = VK_BLEND_OP_ADD;
+    colorBlendAttachment.colorWriteMask =
+        VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+        VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+
+    VkPipelineColorBlendStateCreateInfo colorBlending{};
+    colorBlending.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+    colorBlending.attachmentCount = 1;
+    colorBlending.pAttachments = &colorBlendAttachment;
+
+    // Dynamic Rendering.
+    VkPipelineRenderingCreateInfo pipelineRendering{};
+    pipelineRendering.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+    pipelineRendering.colorAttachmentCount = 1;
+    VkFormat colorFormat = VK_FORMAT_B8G8R8A8_UNORM;
+    pipelineRendering.pColorAttachmentFormats = &colorFormat;
+
+    // Graphics Pipeline.
+    VkGraphicsPipelineCreateInfo pipelineInfo{};
+    pipelineInfo.sType =
+        VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+    pipelineInfo.pNext = &pipelineRendering;
+    pipelineInfo.stageCount = 2;
+    pipelineInfo.pStages = shaderStages;
+    pipelineInfo.pVertexInputState = &vertexInput;
+    pipelineInfo.pInputAssemblyState = &inputAssembly;
+    pipelineInfo.pViewportState = &viewportState;
+    pipelineInfo.pRasterizationState = &rasterizer;
+    pipelineInfo.pMultisampleState = &multisampling;
+    pipelineInfo.pColorBlendState = &colorBlending;
+    pipelineInfo.pDynamicState = &dynamicState;
+    pipelineInfo.layout = mGlowPipelineLayout;
+
+    if (vkCreateGraphicsPipelines(mDevice, VK_NULL_HANDLE, 1,
+        &pipelineInfo, nullptr, &mGlowPipeline) != VK_SUCCESS) {
+        cout << "Failed to create glow graphics pipeline." << endl;
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * Create the swapchain.
+ */
+bool
+Canvas::createSwapchain() {
+
+    // Surface Capabilities.
+    VkSurfaceCapabilitiesKHR surfaceCapabilities{};
+
+    if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(mPhysicalDevice,
+        mSurface, &surfaceCapabilities) != VK_SUCCESS) {
+        cout << "Failed to get Vulkan surface capabilities." << endl;
+        return false;
+    }
+
+    if (!(surfaceCapabilities.supportedUsageFlags &
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT)) {
+        cout << "Surface does not support color attachments." << endl;
+        return false;
+    }
+
+    // Surface Formats.
+    unsigned formatCount = 0;
+
+    const VkResult FORMAT_COUNT_RESULT =
+        vkGetPhysicalDeviceSurfaceFormatsKHR(mPhysicalDevice,
+            mSurface, &formatCount, nullptr);
+
+    if (FORMAT_COUNT_RESULT != VK_SUCCESS || formatCount == 0) {
+        cout << "Failed to get Vulkan surface format count." << endl;
+        return false;
+    }
+
+    vector<VkSurfaceFormatKHR> surfaceFormats(formatCount);
+
+    const VkResult FORMATS_RESULT =
+        vkGetPhysicalDeviceSurfaceFormatsKHR(mPhysicalDevice,
+            mSurface, &formatCount, surfaceFormats.data());
+
+    if (FORMATS_RESULT != VK_SUCCESS || formatCount == 0) {
+        cout << "Failed to get Vulkan surface formats." << endl;
+        return false;
+    }
+
+    surfaceFormats.resize(formatCount);
+
+    bool formatSupported = false;
+
+    for (const auto& format : surfaceFormats) {
+        if (format.format == VK_FORMAT_B8G8R8A8_UNORM &&
+            format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+            formatSupported = true;
+            break;
+        }
+    }
+
+    if (!formatSupported && formatCount == 1 &&
+        surfaceFormats[0].format == VK_FORMAT_UNDEFINED &&
+        surfaceFormats[0].colorSpace ==
+            VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+        formatSupported = true;
+    }
+
+    if (!formatSupported) {
+        cout << "Required Vulkan surface format is unavailable." << endl;
+        return false;
+    }
+
+    // Image Count.
+    unsigned imageCount = surfaceCapabilities.minImageCount + 1;
+
+    if (surfaceCapabilities.maxImageCount > 0 &&
+        imageCount > surfaceCapabilities.maxImageCount) {
+        imageCount = surfaceCapabilities.maxImageCount;
+    }
+
+    // Image Extent.
+    VkExtent2D imageExtent{};
+
+    if (surfaceCapabilities.currentExtent.width != UINT32_MAX) {
+        imageExtent = surfaceCapabilities.currentExtent;
+    }
+    else {
+        imageExtent.width = mCanvasWidth;
+        imageExtent.height = mCanvasHeight;
+
+        if (imageExtent.width < surfaceCapabilities.minImageExtent.width) {
+            imageExtent.width = surfaceCapabilities.minImageExtent.width;
+        }
+        if (imageExtent.width > surfaceCapabilities.maxImageExtent.width) {
+            imageExtent.width = surfaceCapabilities.maxImageExtent.width;
+        }
+        if (imageExtent.height < surfaceCapabilities.minImageExtent.height) {
+            imageExtent.height = surfaceCapabilities.minImageExtent.height;
+        }
+        if (imageExtent.height > surfaceCapabilities.maxImageExtent.height) {
+            imageExtent.height = surfaceCapabilities.maxImageExtent.height;
+        }
+    }
+
+    mCanvasWidth = imageExtent.width;
+    mCanvasHeight = imageExtent.height;
+
+    // Composite Alpha.
+    VkCompositeAlphaFlagBitsKHR compositeAlpha =
+        VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
+
+    if (!(surfaceCapabilities.supportedCompositeAlpha & compositeAlpha)) {
+        if (surfaceCapabilities.supportedCompositeAlpha &
+            VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR) {
+            compositeAlpha = VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;
+        }
+        else if (surfaceCapabilities.supportedCompositeAlpha &
+            VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR) {
+            compositeAlpha = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
+        }
+        else if (surfaceCapabilities.supportedCompositeAlpha &
+            VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR) {
+            compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+        }
+        else {
+            cout << "No supported composite alpha mode found." << endl;
+            return false;
+        }
+    }
+
+    // Swapchain.
+    VkSwapchainCreateInfoKHR swapchainInfo{};
+    swapchainInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
+    swapchainInfo.surface = mSurface;
+    swapchainInfo.minImageCount = imageCount;
+    swapchainInfo.imageFormat = VK_FORMAT_B8G8R8A8_UNORM;
+    swapchainInfo.imageColorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+    swapchainInfo.imageExtent = imageExtent;
+    swapchainInfo.imageArrayLayers = 1;
+    swapchainInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    swapchainInfo.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    swapchainInfo.preTransform = surfaceCapabilities.currentTransform;
+    swapchainInfo.compositeAlpha = compositeAlpha;
+    swapchainInfo.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+    swapchainInfo.clipped = true;
+
+    if (vkCreateSwapchainKHR(mDevice, &swapchainInfo, nullptr,
+        &mSwapchain) != VK_SUCCESS) {
+        cout << "Failed to create Vulkan swapchain." << endl;
+        return false;
+    }
+
+    // Swapchain Images.
+    imageCount = 0;
+
+    const VkResult IMAGE_COUNT_RESULT = vkGetSwapchainImagesKHR(
+        mDevice, mSwapchain, &imageCount, nullptr);
+
+    if (IMAGE_COUNT_RESULT != VK_SUCCESS || imageCount == 0) {
+        cout << "Failed to get swapchain image count." << endl;
+        return false;
+    }
+
+    mSwapchainImages.resize(imageCount);
+
+    const VkResult IMAGE_LIST_RESULT = vkGetSwapchainImagesKHR(
+        mDevice, mSwapchain, &imageCount, mSwapchainImages.data());
+
+    if (IMAGE_LIST_RESULT != VK_SUCCESS || imageCount == 0) {
+        cout << "Failed to get swapchain images." << endl;
+        return false;
+    }
+
+    mSwapchainImages.resize(imageCount);
+
+    // Swapchain Image Views.
+    mSwapchainImageViews.resize(imageCount);
+
+    for (unsigned i = 0; i < imageCount; i++) {
+        VkImageViewCreateInfo imageViewInfo{};
+        imageViewInfo.sType =
+            VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        imageViewInfo.image = mSwapchainImages[i];
+        imageViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        imageViewInfo.format = VK_FORMAT_B8G8R8A8_UNORM;
+        imageViewInfo.subresourceRange.aspectMask =
+            VK_IMAGE_ASPECT_COLOR_BIT;
+        imageViewInfo.subresourceRange.baseMipLevel = 0;
+        imageViewInfo.subresourceRange.levelCount = 1;
+        imageViewInfo.subresourceRange.baseArrayLayer = 0;
+        imageViewInfo.subresourceRange.layerCount = 1;
+
+        if (vkCreateImageView(mDevice, &imageViewInfo, nullptr,
+            &mSwapchainImageViews[i]) != VK_SUCCESS) {
+            cout << "Failed to create swapchain image view." << endl;
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Recreates the swapchain after a window resize.
+ */
+bool
+Canvas::recreateSwapchain() {
+
+    const VkResult WAIT_IDLE_RESULT = vkDeviceWaitIdle(mDevice);
+    if (WAIT_IDLE_RESULT != VK_SUCCESS) {
+        cout << TIMESTAMP << " : " << APP_NAME <<
+            " : vkDeviceWaitIdle failed: " << WAIT_IDLE_RESULT <<
+            "." << endl;
+        return false;
+    }
+
+    for (auto semaphore : mRenderFinishedSemaphores) {
+        vkDestroySemaphore(mDevice, semaphore, nullptr);
+    }
+
+    mRenderFinishedSemaphores.clear();
+    for (auto imageView : mSwapchainImageViews) {
+        vkDestroyImageView(mDevice, imageView, nullptr);
+    }
+
+    mSwapchainImageViews.clear();
+    mSwapchainImages.clear();
+
+    vkDestroySwapchainKHR(mDevice, mSwapchain, nullptr);
+    mSwapchain = VK_NULL_HANDLE;
+
+    mCanvasWidth = mSettingsHelper->getCanvasWidth();
+    mCanvasHeight = mSettingsHelper->getCanvasHeight();
+
+    if (!createSwapchain()) {
+        return false;
+    }
+    initializeRose();
+
+    VkSemaphoreCreateInfo semaphoreInfo{};
+    semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+
+    mRenderFinishedSemaphores.resize(mSwapchainImages.size());
+    for (unsigned i = 0; i < mRenderFinishedSemaphores.size(); i++) {
+        if (vkCreateSemaphore(mDevice, &semaphoreInfo, nullptr,
+            &mRenderFinishedSemaphores[i]) != VK_SUCCESS) {
+            cout << "Failed to recreate render finished semaphore."
+                << endl;
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Provides a binary shader from app resources folder.
+ */
+vector<char>
+Canvas::getShaderFile(const string filename) {
+    const string FILEPATH = string(SHADER_DIR) + filename;
+    ifstream file(FILEPATH, ios::ate | ios::binary);
+    if (!file.is_open()) {
+        throw runtime_error(string(APP_NAME) + ": Failed to open shader "
+            "file, FATAL: " + FILEPATH + ".");
+    }
+
+    const size_t FILE_SIZE = static_cast<size_t>(file.tellg());
+    vector<char> buffer(FILE_SIZE);
+
+    file.seekg(0);
+    file.read(buffer.data(), static_cast<streamsize>(FILE_SIZE));
+
+    return buffer;
+}
+
+/**
+ * Instantiates a ShaderModule from a binary shader.
+ */
+VkShaderModule
+Canvas::getShaderModule(const vector<char> code) {
+    if (code.empty()) {
+        throw runtime_error(string(APP_NAME) + ": Shader code is empty, "
+            "FATAL.");
+    }
+
+    VkShaderModuleCreateInfo createInfo{};
+    createInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+    createInfo.codeSize = code.size();
+    createInfo.pCode = reinterpret_cast<const uint32_t*>(
+        code.data());
+
+    VkShaderModule shaderModule;
+    if (vkCreateShaderModule(mDevice, &createInfo, nullptr,
+        &shaderModule) != VK_SUCCESS) {
+        throw runtime_error(string(APP_NAME) + ": Failed to create "
+            "shader module, FATAL.");
+    }
+
+    return shaderModule;
+}
