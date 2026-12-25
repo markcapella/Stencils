@@ -616,10 +616,10 @@ ConfigDialog::createConfigDialog() {
             if (THIS_KEY == SettingsHelper::DOT_SIZE) {
                 connect(sliderEditWidget, &QSlider::valueChanged,
                     this, [this, row, sliderEditWidget] (int value) {
-                    const QString I18N_SECONDS = (value == 1) ?
+                    const QString I18N_PIXELS = (value == 1) ?
                             I18N("pixel") : I18N("pixels");
                     const QString TOOLTIP_TEXT = QString::number(value) +
-                        " " + I18N_SECONDS;
+                        " " + I18N_PIXELS;
                     QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT,
                         sliderEditWidget);
                     mSettingChanges[row] = true;
@@ -661,10 +661,8 @@ ConfigDialog::createConfigDialog() {
             if (THIS_KEY == SettingsHelper::BACKGROUND_SIZE) {
                 connect(sliderEditWidget, &QSlider::valueChanged,
                     this, [this, row, sliderEditWidget] (int value) {
-                    const QString I18N_SECONDS = (value == 1) ?
-                            I18N("pixel") : I18N("pixels");
-                    const QString TOOLTIP_TEXT = QString::number(value) +
-                        " " + I18N_SECONDS;
+                    const QString TOOLTIP_TEXT = QString::number(
+                        value) + "%";
                     QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT,
                         sliderEditWidget);
                     mSettingChanges[row] = true;
