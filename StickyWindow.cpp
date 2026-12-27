@@ -211,23 +211,11 @@ StickyWindow::run() {
         // Handle Qt6 events.
         QCoreApplication::processEvents();
 
-        // Determine whether drawing is allowed on this desktop.
-        const int VISIBLE_DESKTOP = mXHelper->getVisibleDesktop();
-        const int PREFERRED_DESKTOP = mSettingsHelper->
-            getIntSetting(SettingsHelper::PREFERRED_DESKTOP);
-
-        // Update desktop visibility.
-        mIsDesktopVisible = (VISIBLE_DESKTOP == -1) ||
-            (PREFERRED_DESKTOP == -1) ||
-            (VISIBLE_DESKTOP == PREFERRED_DESKTOP);
-
         // Draw vulkan, then window layer canvas.
         if (!mCanvas->drawCanvas()) {
             return false;
         }
-        if (mIsDesktopVisible) {
-            draw();
-        }
+        draw();
     }
 
     return true;

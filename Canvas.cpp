@@ -606,19 +606,26 @@ Canvas::drawCanvas() {
 
     vkCmdBeginRendering(mCommandBuffer, &renderingInfo);
 
-    const XRenderColor BACKGROUND_COLOR = mSettingsHelper->
-        getColorSetting(SettingsHelper::BACKGROUND_COLOR);
-    const int BACKGROUND_OPACITY = mSettingsHelper->
-        getIntSetting(SettingsHelper::BACKGROUND_OPACITY);
-
     // Background Glow.
     const bool IS_BACKGROUND_ENABLED = mSettingsHelper->getBoolSetting(
         SettingsHelper::ENABLE_BACKGROUND);
-    if (IS_BACKGROUND_ENABLED) {
+
+    const int VISIBLE_DESKTOP = mXHelper->getVisibleDesktop();
+    const int PREFERRED_DESKTOP = mSettingsHelper->
+        getIntSetting(SettingsHelper::PREFERRED_DESKTOP);
+    const bool IS_DESKTOP_VISIBLE = (VISIBLE_DESKTOP == -1) ||
+        (PREFERRED_DESKTOP == -1) ||
+        (VISIBLE_DESKTOP == PREFERRED_DESKTOP);
+
+    if (IS_BACKGROUND_ENABLED && IS_DESKTOP_VISIBLE) {
         // Determine background glow radius.
         const float BACKGROUND_SIZE = mSettingsHelper->getIntSetting(
             SettingsHelper::BACKGROUND_SIZE) / 100.0f;
         const float GLOW_RADIUS = 0.45f * BACKGROUND_SIZE;
+        const XRenderColor BACKGROUND_COLOR = mSettingsHelper->
+            getColorSetting(SettingsHelper::BACKGROUND_COLOR);
+        const int BACKGROUND_OPACITY = mSettingsHelper->
+            getIntSetting(SettingsHelper::BACKGROUND_OPACITY);
         const GlowPushConstants GLOW_PUSH_CONSTANTS{
             {0.5f, 0.5f}, GLOW_RADIUS,
             static_cast<float>(BACKGROUND_OPACITY) / 255.0f,
@@ -637,23 +644,26 @@ Canvas::drawCanvas() {
     }
 
     // Rose pipeline.
-    vkCmdBindPipeline(mCommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-        mGraphicsPipeline);
-    VkDeviceSize vertexOffset = 0;
-    vkCmdBindVertexBuffers(mCommandBuffer, 0, 1, &mRoseBuffer,
-        &vertexOffset);
+    // Draw Rose only on the preferred desktop.
+    if (IS_DESKTOP_VISIBLE) {
+        vkCmdBindPipeline(mCommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+            mGraphicsPipeline);
+        VkDeviceSize vertexOffset = 0;
+        vkCmdBindVertexBuffers(mCommandBuffer, 0, 1, &mRoseBuffer,
+            &vertexOffset);
 
-    // Draw Rose trail, use Rose animation settings.
-    const float DOT_SIZE = mSettingsHelper->getIntSetting(
-        SettingsHelper::DOT_SIZE);
-    const PushConstants PUSH_CONSTANTS{static_cast<float>(mCanvasWidth),
-        static_cast<float>(mCanvasHeight), 0.0f, DOT_SIZE, 0.0f
-    };
-    vkCmdPushConstants(mCommandBuffer, mPipelineLayout,
-        VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
-        0, sizeof(PushConstants), &PUSH_CONSTANTS);
+        // Draw Rose trail, use Rose animation settings.
+        const float DOT_SIZE = mSettingsHelper->getIntSetting(
+            SettingsHelper::DOT_SIZE);
+        const PushConstants PUSH_CONSTANTS{static_cast<float>(mCanvasWidth),
+            static_cast<float>(mCanvasHeight), 0.0f, DOT_SIZE, 0.0f
+        };
+        vkCmdPushConstants(mCommandBuffer, mPipelineLayout,
+            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+            0, sizeof(PushConstants), &PUSH_CONSTANTS);
 
-    vkCmdDraw(mCommandBuffer, 6, TRAIL_COUNT, 0, 0);
+        vkCmdDraw(mCommandBuffer, 6, TRAIL_COUNT, 0, 0);
+    }
 
     vkCmdEndRendering(mCommandBuffer);
 

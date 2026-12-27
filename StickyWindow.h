@@ -248,7 +248,6 @@ class StickyWindow {
         Window mX11Window = X11_NONE;
         char* mWindowTitle = nullptr;
         bool mCanvasInitError = false;
-        bool mIsDesktopVisible = false;
 
         bool mIsVisuallyTransparent = false;
         XVisualInfo mVisualInfoStruct { };
