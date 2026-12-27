@@ -152,11 +152,13 @@ typedef chrono::steady_clock Clock;
 
 #include "StickyWidgetIII.h"
 
-#include "AnimationSpeedHints.h"
-#include "PixelSizeHints.h"
-#include "PercentageHints.h"
-#include "SecondsHints.h"
+#include "AnimationFlavorHints.h"
 #include "DesktopPreferenceHints.h"
-#include "SettingsDescriptionHints.h"
+#include "OpacityHints.h"
+#include "PercentageHints.h"
+#include "PixelSizeHints.h"
+#include "SecondsHints.h"
+#include "TrailLengthHints.h"
 
+#include "SettingsDescriptionHints.h"
 #include "ComboboxDelegate.h"

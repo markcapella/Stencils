@@ -776,8 +776,14 @@ StickyWindow::handleX11EventQueue() {
                 // Are we moving or sizing the window?
                 if (mIsMouseClicked) {
                     if (isPressedButtonDraggable()) {
-                        dragWindowToPoint(QPoint(event.xmotion.x_root,
-                            event.xmotion.y_root));
+                        const QPoint MOTION_POSITION(event.xmotion.x_root,
+                            event.xmotion.y_root);
+                        if (mWarpedDragPosition != INVALID_POINT &&
+                            MOTION_POSITION == mWarpedDragPosition) {
+                            mWarpedDragPosition = INVALID_POINT;
+                            break;
+                        }
+                        dragWindowToPoint(MOTION_POSITION);
                         break;
                     }
                     if (isPressedButtonSizable()) {
@@ -796,8 +802,6 @@ StickyWindow::handleX11EventQueue() {
 
             case ButtonPress:
                 // Grab the cursor on entry.
-                mIsMouseClicked = true;
-
                 XGrabPointer(mDisplay, mX11Window, False,
                     ButtonPressMask | ButtonReleaseMask |
                     PointerMotionMask, GrabModeAsync,
@@ -820,6 +824,11 @@ StickyWindow::handleX11EventQueue() {
                 }
 
                 // Drag offset relative to top left button corner.
+                mIsMouseClicked = true;
+                mPreviousDragPosition = QPoint(event.xbutton.x_root,
+                    event.xbutton.y_root);
+                mWarpedDragPosition = INVALID_POINT;
+
                 mDragMoveButtonOffset = QPoint(
                     event.xbutton.x - mClickedButtonPosition.x(),
                     event.xbutton.y - mClickedButtonPosition.y());
@@ -864,7 +873,10 @@ StickyWindow::handleX11EventQueue() {
                 }
 
                 unPressAllWindowButtons();
+
                 mIsMouseClicked = false;
+                mPreviousDragPosition = INVALID_POINT;
+                mWarpedDragPosition = INVALID_POINT;
                 break;
 
             // Set visibility of hovered control button
@@ -980,8 +992,9 @@ StickyWindow::dragWindowToPoint(const QPoint position) {
     // Create updatable position.
     QPoint dragPosition = position;
 
-    // Check for drag left thru desktops, update position.
-    if ((dragPosition.x() <= 0) && ALLOW_DRAG_THRU_DESKTOPS) {
+    // Check for drag left through desktops.
+    if (ALLOW_DRAG_THRU_DESKTOPS && position.x() <= 0 &&
+        mPreviousDragPosition.x() > 0) {
         int desktop = VISIBLE_DESKTOP - 1;
         if (desktop < 0) {
             desktop = mXHelper->getMaximumDesktops() - 1;
@@ -997,13 +1010,15 @@ StickyWindow::dragWindowToPoint(const QPoint position) {
         updateActiveConfigDialog();
 
         dragPosition.setX(SCREEN_WIDTH - KICK_DISTANCE);
+        mWarpedDragPosition = dragPosition;
+
         XWarpPointer(mDisplay, X11_NONE, DefaultRootWindow(mDisplay),
             0, 0, 0, 0, dragPosition.x(), dragPosition.y());
     }
 
-    // Check for drag right thru desktops, update position.
-    if ((dragPosition.x() >= SCREEN_WIDTH - 1) &&
-        ALLOW_DRAG_THRU_DESKTOPS) {
+    // Check for drag right through desktops.
+    if (ALLOW_DRAG_THRU_DESKTOPS && position.x() >= SCREEN_WIDTH - 1 &&
+        mPreviousDragPosition.x() < SCREEN_WIDTH - 1) {
         int desktop = VISIBLE_DESKTOP + 1;
         if (desktop >= mXHelper->getMaximumDesktops()) {
             desktop = 0;
@@ -1019,6 +1034,8 @@ StickyWindow::dragWindowToPoint(const QPoint position) {
         updateActiveConfigDialog();
 
         dragPosition.setX(KICK_DISTANCE);
+        mWarpedDragPosition = dragPosition;
+
         XWarpPointer(mDisplay, X11_NONE, DefaultRootWindow(mDisplay),
             0, 0, 0, 0, dragPosition.x(), dragPosition.y());
     }
@@ -1031,6 +1048,8 @@ StickyWindow::dragWindowToPoint(const QPoint position) {
 
     XMoveWindow(mDisplay, mX11Window, mSettingsHelper->
         getWindowXPos(), mSettingsHelper->getWindowYPos());
+
+    mPreviousDragPosition = dragPosition;
 }
 
 /**
@@ -1046,13 +1065,17 @@ StickyWindow::resizeWindowToPoint(const QPoint position) {
         QSize(mSettingsHelper->getWindowWidth(), mSettingsHelper->
         getWindowHeight())
     );
+
+    // Get new square window size, enforcing minimum and screen edge.
     const QPoint ORIGINAL_POSITION = ORIGINAL_WINDOW.topLeft();
+    const int SNAP_SIZE = 3;
     const QPoint DIFF_POSITION = position - ORIGINAL_POSITION;
 
-    // Get new window size, enforcing minimum and screen edge.
-    QSize newWindowSize = QSize(DIFF_POSITION.x() -
+    const int SNAP_DISTANCE = ((max(DIFF_POSITION.x() -
         mDragResizeButtonOffset.x(), DIFF_POSITION.y() -
-        mDragResizeButtonOffset.y());
+        mDragResizeButtonOffset.y()) + SNAP_SIZE - 1) /
+        SNAP_SIZE) * SNAP_SIZE;
+    QSize newWindowSize = QSize(SNAP_DISTANCE, SNAP_DISTANCE);
 
     // Enforce window min & max width.
     const double SCREEN_WIDTH = WidthOfScreen(

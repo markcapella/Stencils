@@ -280,6 +280,9 @@ class StickyWindow {
         QPoint mDragMoveButtonOffset{};
         QPoint mDragResizeButtonOffset{};
 
+        QPoint mPreviousDragPosition = INVALID_POINT;
+        QPoint mWarpedDragPosition = INVALID_POINT;
+
         bool mIsMouseClicked = false;
         bool mIsSizingWindow = false;
         bool mIsMovingWindow = false;

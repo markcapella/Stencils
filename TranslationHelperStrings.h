@@ -583,30 +583,6 @@ const QStringList SHOW_ICONS_ON_BUTTONS_SET = {
 /**
  * Settings Hints.
  */
-const QStringList ANIMATION_VOLATILITY = {
-    "Animation Volatility",
-    "Animationsvolatilität",
-    "Volatilidad de la animación",
-    "Volatilité des animations",
-    "Volatilità dell'animazione",
-    "アニメーションの変動性",
-    "Animatievolatiliteit",
-    "Volatilidade da Animação",
-    "Анимация Волатильность"
-};
-
-const QStringList ANIMATION_VOLATILITY_HINT = {
-    "Select the animation volatility, from minimal to extreme.",
-    "Wählen Sie die Animationsvolatilität von minimal bis extrem.",
-    "Seleccione la volatilidad de la animación, de mínima a extrema.",
-    "Sélectionnez la volatilité de l'animation, de minimale à extrême.",
-    "Seleziona la volatilità dell'animazione, da minima a estrema.",
-    "アニメーションの変動性を最小から極度まで選択します。",
-    "Selecteer de volatiliteit van de animatie, van minimaal tot extreem.",
-    "Selecione a volatilidade da animação, do mínimo ao extremo.",
-    "Выберите волатильность анимации: от минимальной до экстремальной."
-};
-
 const QStringList DOT_SIZE = {
     "Dot Size",
     "Punktgröße",
@@ -631,30 +607,174 @@ const QStringList DOT_SIZE_HINT = {
     "Выберите размер точки анимации от меньшего к большему."
 };
 
-const QStringList DOT_TRAIL_LENGTH = {
-    "Dot Trail Length",
-    "Dot Trail-Länge",
-    "Longitud del rastro de puntos",
-    "Longueur du sentier de points",
-    "Lunghezza traccia punto",
-    "ドットトレイルの長さ",
-    "Dot Trail-lengte",
-    "Comprimento da trilha de pontos",
-    "Длина точечного следа"
+const QStringList ANIMATION_SPEED = {
+    "Animation Speed",
+    "Animationsgeschwindigkeit",
+    "Velocidad de animación",
+    "Vitesse d'animation",
+    "Velocità di animazione",
+    "アニメーションの速度",
+    "Animatiesnelheid",
+    "Velocidade de animação",
+    "Скорость анимации"
 };
 
-const QStringList DOT_TRAIL_LENGTH_HINT = {
-    "Select the animation dot trail length, from shortest to longest.",
-    "Wählen Sie die Länge der Animationspunktspur aus, vom kürzesten zum längsten.",
-    "Seleccione la longitud del rastro de puntos de la animación, del más corto al más largo.",
-    "Sélectionnez la longueur de la traînée de points d'animation, de la plus courte à la plus longue.",
-    "Seleziona la lunghezza della traccia del punto dell'animazione, dalla più breve alla più lunga.",
-    "アニメーション ドット トレイルの長さを最短から最長まで選択します。",
-    "Selecteer de lengte van het animatiepuntspoor, van kort naar langst.",
-    "Selecione o comprimento do rastro de pontos da animação, do mais curto para o mais longo.",
-    "Выберите длину следа точки анимации от самой короткой до самой длинной."
+const QStringList ANIMATION_SPEED_HINT = {
+    "Select the animation speed, from slowest to fastest.",
+    "Wählen Sie die Animationsgeschwindigkeit aus, von der langsamsten bis zur schnellsten.",
+    "Seleccione la velocidad de la animación, de más lenta a más rápida.",
+    "Sélectionnez la vitesse d'animation, de la plus lente à la plus rapide.",
+    "Seleziona la velocità dell'animazione, dalla più lenta alla più veloce.",
+    "アニメーションの速度を最も遅いものから最も速いものまで選択します。",
+    "Selecteer de animatiesnelheid, van langzaam naar snel.",
+    "Selecione a velocidade da animação, da mais lenta para a mais rápida.",
+    "Выберите скорость анимации: от самой медленной до самой быстрой."
 };
 
+const QStringList ANIMATION_FLAVOR = {
+    "Animation Flavor",
+    "Animationsgeschmack",
+    "Sabor de animación",
+    "Saveur d'animation",
+    "Sapore di animazione",
+    "アニメーション風味",
+    "Animatie smaak",
+    "Sabor de Animação",
+    "Анимация"
+};
+
+const QStringList ANIMATION_FLAVOR_HINT = {
+    "Select the animation flavor, from lethargic to quick.",
+    "Wählen Sie den Animationsstil, von lethargisch bis schnell.",
+    "Seleccione el estilo de animación, desde letárgico hasta rápido.",
+    "Sélectionnez la saveur de l'animation, de léthargique à rapide.",
+    "Seleziona il tipo di animazione, da letargico a veloce.",
+    "無気力なものから素早いものまで、アニメーションのフレーバーを選択します。",
+    "Selecteer de animatiesmaak, van lusteloos tot snel.",
+    "Selecione o tipo de animação, de letárgico a rápido.",
+    "Выберите вариант анимации: от вялого до быстрого."
+};
+
+const QStringList ANIMATION_FLAVOR_LETHARGIC_HINT = {
+    "Lethargic",
+    "Lethargisch", "Letárgico", "Léthargique", "Letargico",
+    "無気力", "Lethargisch", "Letárgico", "Вялый"
+};
+
+const QStringList ANIMATION_FLAVOR_SLOW_HINT = {
+    "Slow",
+    "Langsam", "Lento", "Lent", "Lento",
+    "遅い", "Langzaam", "Lento", "Медленный"
+};
+
+const QStringList ANIMATION_FLAVOR_MOVING_HINT = {
+    "Moving",
+    "Umzug", "Emocionante", "Mobile", "In movimento",
+    "移動", "Bewegen", "Movendo-se", "Движущийся"
+};
+
+const QStringList ANIMATION_FLAVOR_FAST_HINT = {
+    "Fast",
+    "Schnell", "Rápido", "Rapide", "Veloce",
+    "速い", "Snel", "Rápido", "Быстрый"
+};
+
+const QStringList ANIMATION_FLAVOR_SWIFT_HINT = {
+    "Swift",
+    "Schnell", "Rápido", "Rapide", "Veloce",
+    "迅速", "Snel", "Rápido", "Быстрый"
+};
+
+const QStringList ANIMATION_FLAVOR_QUICK_HINT = {
+    "Quick",
+    "Schnell", "Rápido", "Rapide", "Presto",
+    "素早い", "Snel", "Rápido", "Быстрый"
+};
+
+
+const QStringList TRAIL_LENGTH = {
+    "Trail Length",
+    "Weglänge",
+    "Longitud del sendero",
+    "Longueur du sentier",
+    "Lunghezza del percorso",
+    "トレイルの長さ",
+    "Lengte van het parcours",
+    "Comprimento da trilha",
+    "Длина тропы"
+};
+
+const QStringList TRAIL_LENGTH_HINT = {
+    "Select the animation trail length, from shortest to longest.",
+    "Wählen Sie die Länge des Animationspfads aus, vom kürzesten zum längsten.",
+    "Seleccione la duración del recorrido de animación, de más corto a más largo.",
+    "Sélectionnez la longueur de la piste d'animation, de la plus courte à la plus longue.",
+    "Seleziona la lunghezza della traccia dell'animazione, dalla più breve alla più lunga.",
+    "アニメーションの軌跡の長さを最短から最長まで選択します。",
+    "Selecteer de lengte van het animatiespoor, van kort naar langst.",
+    "Selecione a duração da trilha de animação, do mais curto ao mais longo.",
+    "Выберите длину следа анимации от самой короткой до самой длинной."
+};
+
+const QStringList TRAIL_LENGTH_SHORTEST_HINT = {
+    "Shortest",
+    "Am kürzesten",
+    "más corto",
+    "Le plus court",
+    "Il più breve",
+    "最短",
+    "Kortste",
+    "Mais curto",
+    "Самый короткий"
+};
+
+const QStringList TRAIL_LENGTH_SHORT_HINT = {
+    "Short",
+    "Kurz",
+    "Corto",
+    "Court",
+    "Corto",
+    "短い",
+    "Kort",
+    "Curto",
+    "Короткий"
+};
+
+const QStringList TRAIL_LENGTH_MEDIUM_HINT = {
+    "Medium",
+    "Medium",
+    "Medio",
+    "Moyen",
+    "Medio",
+    "中くらい",
+    "Medium",
+    "Médio",
+    "Середина"
+};
+
+const QStringList TRAIL_LENGTH_LONG_HINT = {
+    "Long",
+    "Lang",
+    "Largo",
+    "Long",
+    "Lungo",
+    "長さ",
+    "Lang",
+    "Longo",
+    "Длинный"
+};
+
+const QStringList TRAIL_LENGTH_LONGEST_HINT = {
+    "Longest",
+    "Am längsten",
+    "más largo",
+    "Le plus long",
+    "Il più lungo",
+    "最長",
+    "Langste",
+    "Mais longo",
+    "Самый длинный"
+};
 
 const QStringList ENABLE_BACKGROUND = {
     "Enable Background",
@@ -702,42 +822,6 @@ const QStringList BACKGROUND_SIZE_HINT = {
     "Selecteer de achtergrondgrootte.",
     "Selecione o tamanho do plano de fundo.",
     "Выберите размер фона."
-};
-
-const QStringList MINIMAL_ANIMATION_SPEED_SET = {
-    "Minimal",
-    "Minimal", "Mínimo", "Minimal", "Minimo",
-    "最小限", "Minimaal", "Mínimo", "Минимальный"
-};
-
-const QStringList LOW_ANIMATION_SPEED_SET = {
-    "Low",
-    "Niedrig", "Bajo", "Faible", "Basso",
-    "低い", "Laag", "Baixo", "Низкий"
-};
-
-const QStringList MODERATE_ANIMATION_SPEED_SET = {
-    "Moderate",
-    "Mäßig", "Moderado", "Modéré", "Moderare",
-    "適度", "Gematigd", "Moderado", "Умеренный"
-};
-
-const QStringList ELEVATED_ANIMATION_SPEED_SET = {
-    "Elevated",
-    "Erhöht", "Elevado", "Élevé", "Elevato",
-    "高架", "Verhoogd", "Elevado", "Повышенный"
-};
-
-const QStringList HIGH_ANIMATION_SPEED_SET = {
-    "High",
-    "Hoch", "Alto", "Haut", "Alto",
-    "高い", "Hoog", "Alto", "Высокий"
-};
-
-const QStringList EXTREME_ANIMATION_SPEED_SET = {
-    "Extreme",
-    "Extrem", "Extremo", "Extrême", "Estremo",
-    "過激", "Extreem", "Extremo", "Экстрим"
 };
 
 const QStringList BACKGROUND_COLOR = {
@@ -952,24 +1036,29 @@ const vector<QStringList> ALL_TRANSLATIONS = {
 
     RESET_TRANSLATION_SET,
     SHOW_ICONS_ON_BUTTONS_SET,
-    ANIMATION_VOLATILITY,
-    DOT_SIZE,
-    DOT_TRAIL_LENGTH,
+
+    DOT_SIZE, DOT_SIZE_HINT,
+
+    TRAIL_LENGTH, TRAIL_LENGTH_HINT,
+    TRAIL_LENGTH_SHORTEST_HINT, TRAIL_LENGTH_SHORT_HINT,
+    TRAIL_LENGTH_MEDIUM_HINT, TRAIL_LENGTH_LONG_HINT,
+    TRAIL_LENGTH_LONGEST_HINT,
+
+    ANIMATION_SPEED, ANIMATION_SPEED_HINT,
+
+    ANIMATION_FLAVOR, ANIMATION_FLAVOR_HINT,
+    ANIMATION_FLAVOR_LETHARGIC_HINT, ANIMATION_FLAVOR_SLOW_HINT,
+    ANIMATION_FLAVOR_MOVING_HINT, ANIMATION_FLAVOR_FAST_HINT,
+    ANIMATION_FLAVOR_SWIFT_HINT, ANIMATION_FLAVOR_QUICK_HINT,
 
     ENABLE_BACKGROUND, ENABLE_BACKGROUND_HINT,
     BACKGROUND_COLOR, BACKGROUND_COLOR_HINT,
     BACKGROUND_OPACITY, BACKGROUND_OPACITY_HINT,
     BACKGROUND_SIZE, BACKGROUND_SIZE_HINT,
 
-    ANIMATION_VOLATILITY_HINT,
-    DOT_SIZE_HINT,
-    DOT_TRAIL_LENGTH_HINT,
-
     SECONDS_TRANSLATION_SET, SECOND_TRANSLATION_SET,
     PIXEL_SET, PIXELS_SET,
-    MINIMAL_ANIMATION_SPEED_SET, LOW_ANIMATION_SPEED_SET,
-    MODERATE_ANIMATION_SPEED_SET, ELEVATED_ANIMATION_SPEED_SET,
-    HIGH_ANIMATION_SPEED_SET, EXTREME_ANIMATION_SPEED_SET,
+
 
     /**
      * Settings hints.

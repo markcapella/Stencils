@@ -18,12 +18,12 @@ SettingsHelper::~SettingsHelper() {
 double
 SettingsHelper::getWindowMinimumWidth() {
     return getQSettings()->value("minimumWindowWidth",
-        Button::BUTTON_WIDTH * 5).toDouble();
+        MINIMUM_WINDOW_WIDTH).toDouble();
 }
 double
 SettingsHelper::getWindowMinimumHeight() {
     return getQSettings()->value("minimumWindowHeight",
-        Button::BUTTON_HEIGHT * 5).toDouble();
+        MINIMUM_WINDOW_HEIGHT).toDouble();
 }
 
 /**
@@ -31,16 +31,14 @@ SettingsHelper::getWindowMinimumHeight() {
  */
 void
 SettingsHelper::setWindowMinimumWidth(const double width) {
-    const int WINDOW_MINIMUM_WIDTH = Button::BUTTON_WIDTH * 3;
-    const int WIDTH = width < WINDOW_MINIMUM_WIDTH ?
-        WINDOW_MINIMUM_WIDTH : width;
+    const int WIDTH = width < MINIMUM_WINDOW_WIDTH ?
+        MINIMUM_WINDOW_WIDTH : width;
     return getQSettings()->setValue("minimumWindowWidth", WIDTH);
 }
 void
 SettingsHelper::setWindowMinimumHeight(const double height) {
-    const int WINDOW_MINIMUM_HEIGHT = Button::BUTTON_HEIGHT * 3;
-    const int HEIGHT = height < WINDOW_MINIMUM_HEIGHT ?
-        WINDOW_MINIMUM_HEIGHT : height;
+    const int HEIGHT = height < MINIMUM_WINDOW_HEIGHT ?
+        MINIMUM_WINDOW_HEIGHT : height;
     return getQSettings()->setValue("minimumWindowHeight", HEIGHT);
 }
 
@@ -105,11 +103,13 @@ SettingsHelper::getCanvasYPos() {
 }
 double
 SettingsHelper::getCanvasWidth() {
-    return getQSettings()->value("canvasWidth", 1000).toDouble();
+    return getQSettings()->value("canvasWidth",
+        DEFAULT_CANVAS_WIDTH).toDouble();
 }
 double
 SettingsHelper::getCanvasHeight() {
-    return getQSettings()->value("canvasHeight", 600).toDouble();
+    return getQSettings()->value("canvasHeight",
+        DEFAULT_CANVAS_HEIGHT).toDouble();
 }
 
 /**
@@ -145,7 +145,8 @@ SettingsHelper::setCanvasHeight(const double height) {
  */
 double
 SettingsHelper::getConfigDialogWidth() {
-    return getQSettings()->value("configDialogWidth", 575).toDouble();
+    return getQSettings()->value("configDialogWidth",
+        DEFAULT_CONFIG_DIALOG_WIDTH).toDouble();
 }
 
 void
@@ -155,7 +156,8 @@ SettingsHelper::setConfigDialogWidth(const double width) {
 
 double
 SettingsHelper::getConfigDialogHeight() {
-    return getQSettings()->value("configDialogHeight", 525).toDouble();
+    return getQSettings()->value("configDialogHeight",
+        DEFAULT_CONFIG_DIALOG_HEIGHT).toDouble();
 }
 void
 SettingsHelper::setConfigDialogHeight(const double height) {
@@ -238,26 +240,6 @@ void
 SettingsHelper::setStringSetting(const QString setting,
     const QString value) {
     getQSettings()->setValue(setting, value);
-}
-
-/**
- * Each runtime start we ensure Settings keys & default values
- * are flushed to .ini file for ConfigDialog to load & modify.
- */
-void
-SettingsHelper::ensureSettingsAreConfigurable() {
-    const int INITIAL_SETTINGS_SIZE = PROPERTIES.size();
-
-    for (int i = 0; i < INITIAL_SETTINGS_SIZE; i++) {
-        const SettingsProperty property = PROPERTIES[i];
-        const QVariant SETTING_VARIANT =
-            getQSettings()->value(property.name);
-        if (!SETTING_VARIANT.isValid()) {
-            getQSettings()->setValue(property.name, property.initialValue);
-        }
-    }
-
-    mSettingsHelper->getQSettings()->sync();
 }
 
 /**
@@ -359,4 +341,24 @@ SettingsHelper::getQSettingsFile() {
     return getenv("HOME") + QStringLiteral("/.config/") +
         QString(APP_NAME) + "/" + mRecentsHelper->
             getAppRecentsName() + QStringLiteral(".ini");
+}
+
+/**
+ * Each runtime start we ensure Settings keys & default values
+ * are flushed to .ini file for ConfigDialog to load & modify.
+ */
+void
+SettingsHelper::ensureSettingsAreConfigurable() {
+    const int INITIAL_SETTINGS_SIZE = PROPERTIES.size();
+
+    for (int i = 0; i < INITIAL_SETTINGS_SIZE; i++) {
+        const SettingsProperty property = PROPERTIES[i];
+        const QVariant SETTING_VARIANT =
+            getQSettings()->value(property.name);
+        if (!SETTING_VARIANT.isValid()) {
+            getQSettings()->setValue(property.name, property.initialValue);
+        }
+    }
+
+    mSettingsHelper->getQSettings()->sync();
 }

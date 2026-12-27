@@ -13,10 +13,8 @@ layout(push_constant) uniform PushConstants {
 
 void main() {
     float DISTANCE = distance(FRAG_UV, PUSH.CENTER);
-    float FALLOFF = 1.0 - smoothstep(
-        0.0, PUSH.RADIUS, DISTANCE);
+    float FALLOFF = 1.0 - smoothstep(0.0, PUSH.RADIUS, DISTANCE);
 
     float ALPHA = FALLOFF * PUSH.INTENSITY;
-
     OUT_COLOR = vec4(PUSH.COLOR.rgb, PUSH.COLOR.a * ALPHA);
 }

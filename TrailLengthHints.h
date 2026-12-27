@@ -1,28 +1,25 @@
-
 #pragma once
 
 // Qt Headers.
 #include <QEvent>
 #include <QToolTip>
-
-// Qt6 forward decls.
-class QSlider;
+#include <QSlider>
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-parameter"
 
 /**
- * Tooltip hints for sliders that represent a percentage of 100.
+ * Tooltip hints for sliders that represent 5 Rose trail lengths:
+ *
+ * { "Shortest", "Short", "Medium", "Long", "Longest" };
  */
-struct AnimationSpeedHints : public QObject {
+struct TrailLengthHints : public QObject {
 
     public:
         /**
          * Constructor.
          */
-        AnimationSpeedHints(QSlider* slider) :
-             QObject(slider), s(slider) {
-        }
+        TrailLengthHints(QSlider* slider) : QObject(slider), s(slider) { }
 
     protected:
         /**
@@ -33,10 +30,10 @@ struct AnimationSpeedHints : public QObject {
             // crosses into the slider.
             if (e->type() == QEvent::Enter) {
                 if (!s->isSliderDown()) {
-                    const QStringList ANIMATION_SPEEDS { "Minimal", "Low",
-                        "Moderate", "Elevated", "High", "Extreme" };
+                    const QStringList TRAIL_LENGTHS { "Shortest", "Short",
+                        "Medium", "Long", "Longest" };
                     const QString TOOLTIP_TEXT =
-                        I18N(ANIMATION_SPEEDS[s->value()]);
+                        I18N(TRAIL_LENGTHS[s->value()]);
                     QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT, s);
                 }
                 return false;
@@ -46,10 +43,10 @@ struct AnimationSpeedHints : public QObject {
             if (e->type() == QEvent::ToolTip ||
                 e->type() == QEvent::MouseMove) {
                 if (!s->isSliderDown()) {
-                    const QStringList ANIMATION_SPEEDS { "Minimal", "Low",
-                        "Moderate", "Elevated", "High", "Extreme" };
+                    const QStringList TRAIL_LENGTHS { "Shortest", "Short",
+                        "Medium", "Long", "Longest" };
                     const QString TOOLTIP_TEXT =
-                        I18N(ANIMATION_SPEEDS[s->value()]);
+                        I18N(TRAIL_LENGTHS[s->value()]);
                     QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT, s);
                 }
             }

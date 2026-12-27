@@ -9,15 +9,17 @@
 class SettingsHelper {
 
     public:
+        /**
+         * Basic App default settings.
+         */
+        static inline const int MINIMUM_WINDOW_WIDTH  = Button::BUTTON_WIDTH * 3; // 48
+        static inline const int MINIMUM_WINDOW_HEIGHT = Button::BUTTON_WIDTH * 3; // 48
 
-        enum SettingsPropertyType {
-            NONE_VALUETYPE,
-            BOOL_VALUETYPE,
-            COLOR_VALUETYPE,
-            SLIDER_VALUETYPE,
-            DIVIDER_VALUETYPE,
-            COMBOBOX_VALUETYPE
-        };
+        static inline const int DEFAULT_CANVAS_WIDTH  = 480;
+        static inline const int DEFAULT_CANVAS_HEIGHT = 480;
+
+        static inline const int DEFAULT_CONFIG_DIALOG_WIDTH  = 575;
+        static inline const int DEFAULT_CONFIG_DIALOG_HEIGHT = 525;
 
         // Tab groups.
         static inline const QString GENERAL_TABNAME              = "General";
@@ -26,9 +28,11 @@ class SettingsHelper {
         /**
          * Configurable Settings strings.
          */
-        static inline const QString ANIMATION_VOLATILITY         = "Animation Volatility";
+        static inline const QString ANIMATION_FLAVOR             = "Animation Flavor";
+        static inline const QString ANIMATION_SPEED              = "Animation Speed";
+
         static inline const QString DOT_SIZE                     = "Dot Size";
-        static inline const QString DOT_TRAIL_LENGTH             = "Dot Trail Length";
+        static inline const QString TRAIL_LENGTH                 = "Trail Length";
 
         static inline const QString ENABLE_BACKGROUND            = "Enable Background";
         static inline const QString BACKGROUND_COLOR             = "Background Color";
@@ -51,9 +55,11 @@ class SettingsHelper {
         /**
          * Configurable Settings hint strings.
          */
-        static inline const QString ANIMATION_VOLATILITY_HINT    = "Select the animation volatility, from minimal to extreme.";
+        static inline const QString ANIMATION_FLAVOR_HINT        = "Select the animation flavor, from lethargic to quick.";
+        static inline const QString ANIMATION_SPEED_HINT         = "Select the animation speed, from slowest to fastest.";
+
         static inline const QString DOT_SIZE_HINT                = "Select the animation dot size, from smaller to larger.";
-        static inline const QString DOT_TRAIL_LENGTH_HINT        = "Select the animation dot trail length, from shortest to longest.";
+        static inline const QString TRAIL_LENGTH_HINT            = "Select the animation trail length, from shortest to longest.";
 
         static inline const QString ENABLE_BACKGROUND_HINT       = "Select whether or not to display a background.";
         static inline const QString BACKGROUND_COLOR_HINT        = "Select the background color.";
@@ -73,6 +79,13 @@ class SettingsHelper {
         static inline const QString SHOW_SETTINGS_HINTS_HINT     = "Enable or disable display of these settings descriptions on mouse hover.";
         static inline const QString SHOW_ICONS_ON_BUTTONS_HINT   = "Enable or disable icon display in Dialog buttons.";
 
+        // Settings property type.
+        enum SettingsPropertyType {
+            NONE_VALUETYPE, DIVIDER_VALUETYPE,
+            BOOL_VALUETYPE, COLOR_VALUETYPE, SLIDER_VALUETYPE,
+            COMBOBOX_VALUETYPE
+        };
+
         // Settings property struct.
         struct SettingsProperty {
             QString tabname = "";
@@ -84,22 +97,40 @@ class SettingsHelper {
             int rangeMaximum = numeric_limits<int>::max();
         };
 
-        // App configurables. Entries determine order of
-        // appearance in Dialog.
+        // App settings property configurables. Entries determine
+        // order of appearance in Dialog.
         static inline const vector<SettingsProperty> PROPERTIES = {
 
             // Widget Tab.
-            { .tabname = GENERAL_TABNAME, .name = ANIMATION_VOLATILITY,
-              .hint = ANIMATION_VOLATILITY_HINT,
-              .valueType = SLIDER_VALUETYPE, .initialValue = "2",
+            { .tabname = GENERAL_TABNAME, .name = ANIMATION_FLAVOR,
+              .hint = ANIMATION_FLAVOR_HINT,
+              .valueType = SLIDER_VALUETYPE, .initialValue = "5",
               .rangeMinimum = 0, .rangeMaximum = 5
             },
+            { .tabname = GENERAL_TABNAME, .name = ANIMATION_SPEED,
+              .hint = ANIMATION_SPEED_HINT,
+              .valueType = SLIDER_VALUETYPE, .initialValue = "100",
+              .rangeMinimum = 25, .rangeMaximum = 500
+            },
+
+            { .tabname = GENERAL_TABNAME, .name = "divider0", .hint = "",
+              .valueType = DIVIDER_VALUETYPE, .initialValue = "5",
+              .rangeMinimum = numeric_limits<int>::min(),
+              .rangeMaximum = numeric_limits<int>::max()
+            },
+
             { .tabname = GENERAL_TABNAME, .name = DOT_SIZE,
               .hint = DOT_SIZE_HINT,
-              .valueType = SLIDER_VALUETYPE, .initialValue = "2",
-              .rangeMinimum = 1, .rangeMaximum = 15
+              .valueType = SLIDER_VALUETYPE, .initialValue = "3",
+              .rangeMinimum = 2, .rangeMaximum = 15
             },
-            { .tabname = GENERAL_TABNAME, .name = "divider0", .hint = "",
+            { .tabname = GENERAL_TABNAME, .name = TRAIL_LENGTH,
+              .hint = TRAIL_LENGTH_HINT,
+              .valueType = SLIDER_VALUETYPE, .initialValue = "2",
+              .rangeMinimum = 0, .rangeMaximum = 4
+            },
+
+            { .tabname = GENERAL_TABNAME, .name = "divider1", .hint = "",
               .valueType = DIVIDER_VALUETYPE, .initialValue = "5",
               .rangeMinimum = numeric_limits<int>::min(),
               .rangeMaximum = numeric_limits<int>::max()
@@ -111,6 +142,13 @@ class SettingsHelper {
               .rangeMinimum = numeric_limits<int>::min(),
               .rangeMaximum = numeric_limits<int>::max()
             },
+
+            { .tabname = GENERAL_TABNAME, .name = "divider2", .hint = "",
+              .valueType = DIVIDER_VALUETYPE, .initialValue = "5",
+              .rangeMinimum = numeric_limits<int>::min(),
+              .rangeMaximum = numeric_limits<int>::max()
+            },
+
             { .tabname = GENERAL_TABNAME, .name = BACKGROUND_COLOR,
               .hint = BACKGROUND_COLOR_HINT,
               .valueType = COLOR_VALUETYPE, .initialValue = "#ff00ff",
@@ -119,13 +157,13 @@ class SettingsHelper {
             },
             { .tabname = GENERAL_TABNAME, .name = BACKGROUND_OPACITY,
               .hint = BACKGROUND_OPACITY_HINT,
-              .valueType = SLIDER_VALUETYPE, .initialValue = "50",
+              .valueType = SLIDER_VALUETYPE, .initialValue = "175",
               .rangeMinimum = 0, .rangeMaximum = 255
             },
             { .tabname = GENERAL_TABNAME, .name = BACKGROUND_SIZE,
               .hint = BACKGROUND_SIZE_HINT,
-              .valueType = SLIDER_VALUETYPE, .initialValue = "75",
-              .rangeMinimum = 70, .rangeMaximum = 100
+              .valueType = SLIDER_VALUETYPE, .initialValue = "100",
+              .rangeMinimum = 10, .rangeMaximum = 150
             },
 
             // Advanced Widget Tab.
@@ -136,7 +174,8 @@ class SettingsHelper {
               .rangeMinimum = numeric_limits<int>::min(),
               .rangeMaximum = numeric_limits<int>::max()
             },
-            { .tabname = ADVANCED_TABNAME, .name = "divider2", .hint = "",
+
+            { .tabname = ADVANCED_TABNAME, .name = "divider3", .hint = "",
               .valueType = DIVIDER_VALUETYPE, .initialValue = "5",
               .rangeMinimum = numeric_limits<int>::min(),
               .rangeMaximum = numeric_limits<int>::max()
@@ -166,7 +205,8 @@ class SettingsHelper {
               .rangeMinimum = numeric_limits<int>::min(),
               .rangeMaximum = numeric_limits<int>::max()
             },
-            { .tabname = ADVANCED_TABNAME, .name = "divider3", .hint = "",
+
+            { .tabname = ADVANCED_TABNAME, .name = "divider4", .hint = "",
               .valueType = DIVIDER_VALUETYPE, .initialValue = "5",
               .rangeMinimum = numeric_limits<int>::min(),
               .rangeMaximum = numeric_limits<int>::max()
@@ -183,7 +223,8 @@ class SettingsHelper {
               .valueType = SLIDER_VALUETYPE, .initialValue = "4",
               .rangeMinimum = 1, .rangeMaximum = 9
             },
-            { .tabname = ADVANCED_TABNAME, .name = "divider4", .hint = "",
+
+            { .tabname = ADVANCED_TABNAME, .name = "divider5", .hint = "",
               .valueType = DIVIDER_VALUETYPE, .initialValue = "5",
               .rangeMinimum = numeric_limits<int>::min(),
               .rangeMaximum = numeric_limits<int>::max()
@@ -289,11 +330,6 @@ class SettingsHelper {
         void setStringSetting(const QString setting,
             const QString value);
 
-        /**
-         * Each runtime start we ensure Settings keys & default values
-         * are flushed to .ini file for ConfigDialog to load & modify.
-         */
-        void ensureSettingsAreConfigurable();
 
         /**
          * Return the value type of a Setting by key.
@@ -320,6 +356,12 @@ class SettingsHelper {
          * access based on our appName.
          */
         QSettings* getQSettings();
+
+        /**
+         * Each runtime start we ensure Settings keys & default values
+         * are flushed to .ini file for ConfigDialog to load & modify.
+         */
+        void ensureSettingsAreConfigurable();
 
     private:
         /**

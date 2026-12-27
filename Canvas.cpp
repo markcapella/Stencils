@@ -28,13 +28,59 @@ Canvas::initCanvas() {
     mCanvasWidth = mSettingsHelper->getCanvasWidth();
     mCanvasHeight = mSettingsHelper->getCanvasHeight();
 
+    // Init.
     const QList<int> ROSE_STEPS { 1, 2, 4, 10, 15, 20 };
-    const int ROSE_SPEED = mSettingsHelper->getIntSetting(
-        SettingsHelper::ANIMATION_VOLATILITY);
-    mRoseStep = ROSE_STEPS.at(ROSE_SPEED);
+    mRoseStep = ROSE_STEPS.at(mSettingsHelper->getIntSetting(
+        SettingsHelper::ANIMATION_FLAVOR));
 
-    const QList<int> ROSE_TRAIL_LENGTHS { 480, 360, 250, 288, 288, 288 };
-    mRoseTrailLength = ROSE_TRAIL_LENGTHS.at(ROSE_SPEED);
+    const int ROSE_TRAIL = mSettingsHelper->getIntSetting(
+        SettingsHelper::TRAIL_LENGTH);
+
+    // Determine mRoseTrailLength.
+    switch (mRoseStep) {
+        case 1:
+            switch (ROSE_TRAIL) {
+                case 0: mRoseTrailLength = 240; break;
+                case 1: mRoseTrailLength = 480; break;
+                default: break;
+            }
+            break;
+        case 2:
+            switch (ROSE_TRAIL) {
+                case 0: mRoseTrailLength = 120; break;
+                case 1: mRoseTrailLength = 240; break;
+                default: break;
+            }
+            break;
+        case 4:
+            switch (ROSE_TRAIL) {
+                case 0: mRoseTrailLength = 60; break;
+                case 1: mRoseTrailLength = 120; break;
+                default: break;
+            }
+            break;
+        case 10:
+        case 15:
+        case 20:
+            switch (ROSE_TRAIL) {
+                case 0:
+                    mRoseTrailLength = mRoseStep == 10 ? 24 :
+                        mRoseStep == 15 ? 16 : 12;
+                    break;
+                case 1: mRoseTrailLength = 96; break;
+                default: break;
+            }
+            break;
+    }
+
+    // Set longer trail lengths.
+    if (ROSE_TRAIL >= 2) {
+        const QList<int> TRAIL_LENGTHS { 480, 720, 960 };
+        mRoseTrailLength = TRAIL_LENGTHS.at(ROSE_TRAIL - 2);
+    }
+
+    // Determine mRoseTrailCapacity;
+    mRoseTrailCapacity = mRoseTrailLength * 3;
 
     try {
         // Vulkan Instance.
@@ -427,10 +473,6 @@ Canvas::drawCanvas() {
         }
     }
 
-    const float BACKGROUND_SIZE = mSettingsHelper->getIntSetting(
-        SettingsHelper::BACKGROUND_SIZE) - 70; // Use 0 - 30;
-    const float GLOW_RADIUS = 0.45f + BACKGROUND_SIZE / 100.0f;
-
     // Render frame, after wait for timeout value of 5 seconds.
     const unsigned long long FENCE_TIMEOUT_NS = 5000000000ULL;
     const VkResult WAIT_FENCE_RESULT = vkWaitForFences(mDevice, 1,
@@ -488,13 +530,16 @@ Canvas::drawCanvas() {
     // Update Rose animation.
     updateRose();
 
-    // Copy historical dots in chronological order.
+    // Get the current visible Rose trail length. Copy newest
+    // dots in chronological order.
     RoseDot* mappedDots = reinterpret_cast<RoseDot*>(
         mRoseMappedMemory);
 
-    for (unsigned i = 0; i < mRoseDotCount; i++) {
-        const unsigned DOT_INDEX = (mRoseHead + mRoseTrailLength -
-            mRoseDotCount + i) % mRoseTrailLength;
+    const unsigned TRAIL_COUNT = min(mRoseDotCount,
+        static_cast<unsigned>(mRoseTrailLength));
+    for (unsigned i = 0; i < TRAIL_COUNT; i++) {
+        const unsigned DOT_INDEX = (mRoseHead + mRoseTrailCapacity -
+            TRAIL_COUNT + i) % mRoseTrailCapacity;
         mappedDots[i] = mRoseDots[DOT_INDEX];
     }
 
@@ -570,6 +615,10 @@ Canvas::drawCanvas() {
     const bool IS_BACKGROUND_ENABLED = mSettingsHelper->getBoolSetting(
         SettingsHelper::ENABLE_BACKGROUND);
     if (IS_BACKGROUND_ENABLED) {
+        // Determine background glow radius.
+        const float BACKGROUND_SIZE = mSettingsHelper->getIntSetting(
+            SettingsHelper::BACKGROUND_SIZE) / 100.0f;
+        const float GLOW_RADIUS = 0.45f * BACKGROUND_SIZE;
         const GlowPushConstants GLOW_PUSH_CONSTANTS{
             {0.5f, 0.5f}, GLOW_RADIUS,
             static_cast<float>(BACKGROUND_OPACITY) / 255.0f,
@@ -590,25 +639,21 @@ Canvas::drawCanvas() {
     // Rose pipeline.
     vkCmdBindPipeline(mCommandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
         mGraphicsPipeline);
-
     VkDeviceSize vertexOffset = 0;
     vkCmdBindVertexBuffers(mCommandBuffer, 0, 1, &mRoseBuffer,
         &vertexOffset);
 
-    // Rose animation settings.
+    // Draw Rose trail, use Rose animation settings.
     const float DOT_SIZE = mSettingsHelper->getIntSetting(
         SettingsHelper::DOT_SIZE);
-
-    // Push constants.
     const PushConstants PUSH_CONSTANTS{static_cast<float>(mCanvasWidth),
         static_cast<float>(mCanvasHeight), 0.0f, DOT_SIZE, 0.0f
     };
-
-    // Draw Rose trail.
     vkCmdPushConstants(mCommandBuffer, mPipelineLayout,
         VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
         0, sizeof(PushConstants), &PUSH_CONSTANTS);
-    vkCmdDraw(mCommandBuffer, 6, mRoseDotCount, 0, 0);
+
+    vkCmdDraw(mCommandBuffer, 6, TRAIL_COUNT, 0, 0);
 
     vkCmdEndRendering(mCommandBuffer);
 
@@ -841,7 +886,7 @@ Canvas::initializeRose() {
     mRoseRadius = floor(min(mRoseCenterX, mRoseCenterY) *
         4.0f / 9.0f);
 
-    mRoseDots.assign(mRoseTrailLength, RoseDot{});
+    mRoseDots.assign(mRoseTrailCapacity, RoseDot{});
     mRoseDotCount = 0;
     mRoseHead = 0;
 
@@ -932,17 +977,15 @@ Canvas::updateRoseFrame() {
         const unsigned TI = (mRoseAngle + k * mRoseStep) % 240;
 
         // Quantized A angle from the original 128-step table.
-        const int DI = static_cast<int>(floor(
-            U * A * 128.0f / TWO_PI)) & 127;
+        const int DI = static_cast<int>
+            (floor(U * A * 128.0f /TWO_PI)) & 127;
         const float ANG = DI * TWO_PI / 128.0f;
         const float T = TI * DEG;
 
         // Calculate dot position.
         RoseDot DOT{};
-        DOT.x = mRoseCenterX + floor(C *
-            (B * sin(ANG) + sin(T)));
-        DOT.y = mRoseCenterY + floor(C *
-            (B * cos(ANG) + cos(T)));
+        DOT.x = mRoseCenterX + floor(C * (B * sin(ANG) + sin(T)));
+        DOT.y = mRoseCenterY + floor(C * (B * cos(ANG) + cos(T)));
 
         // Calculate dot color.
         const unsigned COLOR_INDEX = (
@@ -973,32 +1016,34 @@ Canvas::updateRoseFrame() {
 
         // Store dot in the historical ring buffer.
         mRoseDots[mRoseHead] = DOT;
-        mRoseHead = (mRoseHead + 1) % mRoseTrailLength;
-        if (mRoseDotCount < mRoseTrailLength) {
+        mRoseHead = (mRoseHead + 1) % mRoseTrailCapacity;
+        if (mRoseDotCount < mRoseTrailCapacity) {
             mRoseDotCount++;
         }
     }
 
     // Advance parameter interpolation.
-    mRoseTransition += 0.004f;
-
+    mRoseTransition += 0.004f * mSettingsHelper->getIntSetting(
+       SettingsHelper::ANIMATION_SPEED) / 100.0f;
     if (mRoseTransition >= 0.999f) {
         mRoseA0 = mRoseA1;
         mRoseB0 = mRoseB1;
         mRoseC0 = mRoseC1;
-
         const int A_VALUES[] = {0, 1, 4, 9, 16};
         uniform_int_distribution<int> A_DISTRIBUTION(0, 4);
-
         mRoseA1 = A_VALUES[A_DISTRIBUTION(mRoseRandom)];
         mRoseB1 = randomRoseB();
         mRoseC1 = randomRoseC();
-
         mRoseTransition = 0.0f;
     }
 
     // Advance animation frame and rotation.
     mRoseFrame = (mRoseFrame + 1) % 50;
+
+    // mRoseAngle advances by 3 modulo 240, it visits only 80 distinct
+    // angular positions before repeating, rather than 240. That's not
+    // bad, but if you want every angular position represented, use an
+    // increment relatively prime to 240, such as 1, 7, or 11.
     mRoseAngle = (mRoseAngle + 1) % 240;
 }
 
@@ -1010,7 +1055,7 @@ Canvas::createRoseBuffer() {
 
     VkBufferCreateInfo bufferInfo{};
     bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-    bufferInfo.size = sizeof(RoseDot) * mRoseTrailLength;
+    bufferInfo.size = sizeof(RoseDot) * mRoseTrailCapacity;
     bufferInfo.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
     bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 

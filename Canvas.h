@@ -156,8 +156,9 @@ class Canvas {
         unsigned mRoseDotCount{0};
         unsigned mRoseHead{0};
 
-        int mRoseStep{-1}; // 1, 2, 4, 10, 15, 20
-        int mRoseTrailLength{-1}; // 480, 360, 250, 288, 288, 288
+        int mRoseStep{-1};
+        int mRoseTrailLength{-1};
+        unsigned mRoseTrailCapacity{0};
 
         unsigned mRoseFrame{0};
         unsigned mRoseAngle{0};
@@ -194,4 +195,5 @@ class Canvas {
 
         VkShaderModule mGlowVertShaderModule{VK_NULL_HANDLE};
         VkShaderModule mGlowFragShaderModule{VK_NULL_HANDLE};
+
 };

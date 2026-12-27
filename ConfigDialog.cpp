@@ -590,30 +590,13 @@ ConfigDialog::createConfigDialog() {
             sliderEditWidget->setFixedWidth(160);
             addFormRow(row, I18N_DISPLAY_KEY, sliderEditWidget);
 
-            if (THIS_KEY == SettingsHelper::ANIMATION_VOLATILITY) {
-                connect(sliderEditWidget, &QSlider::valueChanged,
-                    this, [this, row, sliderEditWidget] (int value) {
-                    const QStringList ANIMATION_SPEEDS { "Minimal", "Low",
-                        "Moderate", "Elevated", "High", "Extreme" };
-                    const QString TOOLTIP_TEXT =
-                        I18N(ANIMATION_SPEEDS[value]);
-                    QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT,
-                        sliderEditWidget);
-                    mSettingChanges[row] = true;
-                    mApplyButton->setEnabled(true);
-                });
-                QLabel* HINT_LABEL = qobject_cast<QLabel*>
-                    (getLabelWidgetFromFormRow(sliderEditWidget, row));
-                if (HINT_LABEL) {
-                    HINT_LABEL->installEventFilter(
-                        new SettingsDescriptionHints(this, THIS_HINT));
-                }
-                sliderEditWidget->installEventFilter(
-                    new AnimationSpeedHints(sliderEditWidget));
-                continue;
-            }
-
             if (THIS_KEY == SettingsHelper::DOT_SIZE) {
+                const int STEP_SIZE = 1;
+                sliderEditWidget->setSingleStep(STEP_SIZE);
+                sliderEditWidget->setPageStep(STEP_SIZE);
+                sliderEditWidget->setTickInterval(STEP_SIZE);
+                sliderEditWidget->setTickPosition(QSlider::TicksBelow);
+                sliderEditWidget->setStyle(QStyleFactory::create("Fusion"));
                 connect(sliderEditWidget, &QSlider::valueChanged,
                     this, [this, row, sliderEditWidget] (int value) {
                     const QString I18N_PIXELS = (value == 1) ?
@@ -636,6 +619,97 @@ ConfigDialog::createConfigDialog() {
                 continue;
             }
 
+            if (THIS_KEY == SettingsHelper::TRAIL_LENGTH) {
+                const int STEP_SIZE = 1;
+                sliderEditWidget->setSingleStep(STEP_SIZE);
+                sliderEditWidget->setPageStep(STEP_SIZE);
+                sliderEditWidget->setTickInterval(STEP_SIZE);
+                sliderEditWidget->setTickPosition(QSlider::TicksBelow);
+                sliderEditWidget->setStyle(QStyleFactory::create("Fusion"));
+                connect(sliderEditWidget, &QSlider::valueChanged,
+                    this, [this, row, sliderEditWidget] (int value) {
+                    const QStringList TRAIL_LENGTHS { "Shortest", "Short",
+                        "Medium", "Long", "Longest" };
+                    const QString TOOLTIP_TEXT = I18N(TRAIL_LENGTHS[value]);
+                    QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT,
+                        sliderEditWidget);
+                    mSettingChanges[row] = true;
+                    mApplyButton->setEnabled(true);
+                });
+                QLabel* HINT_LABEL = qobject_cast<QLabel*>(
+                    getLabelWidgetFromFormRow(sliderEditWidget, row));
+                if (HINT_LABEL) {
+                    HINT_LABEL->installEventFilter(
+                        new SettingsDescriptionHints(this, THIS_HINT));
+                }
+                sliderEditWidget->installEventFilter(
+                    new TrailLengthHints(sliderEditWidget));
+                continue;
+            }
+
+            if (THIS_KEY == SettingsHelper::ANIMATION_SPEED) {
+                const int STEP_SIZE = 25;
+                sliderEditWidget->setSingleStep(STEP_SIZE);
+                sliderEditWidget->setPageStep(STEP_SIZE);
+                sliderEditWidget->setTickInterval(STEP_SIZE);
+                sliderEditWidget->setTickPosition(QSlider::TicksBelow);
+                sliderEditWidget->setStyle(QStyleFactory::create("Fusion"));
+                connect(sliderEditWidget, &QSlider::valueChanged,
+                    this, [this, row, sliderEditWidget] (int value) {
+                    const int SNAPPED_VALUE = ((value + STEP_SIZE / 2) /
+                        STEP_SIZE) * STEP_SIZE;
+                    if (value != SNAPPED_VALUE) {
+                        const QSignalBlocker BLOCKER(sliderEditWidget);
+                        sliderEditWidget->setValue(SNAPPED_VALUE);
+                        value = SNAPPED_VALUE;
+                    }
+                    const QString TOOLTIP_TEXT = QString::number(
+                        value) + "%";
+                    QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT,
+                        sliderEditWidget);
+                    mSettingChanges[row] = true;
+                    mApplyButton->setEnabled(true);
+                });
+                QLabel* HINT_LABEL = qobject_cast<QLabel*>
+                    (getLabelWidgetFromFormRow(sliderEditWidget, row));
+                if (HINT_LABEL) {
+                    HINT_LABEL->installEventFilter(
+                        new SettingsDescriptionHints(this, THIS_HINT));
+                }
+                sliderEditWidget->installEventFilter(
+                    new PercentageHints(sliderEditWidget));
+                continue;
+            }
+
+            if (THIS_KEY == SettingsHelper::ANIMATION_FLAVOR) {
+                const int STEP_SIZE = 1;
+                sliderEditWidget->setSingleStep(STEP_SIZE);
+                sliderEditWidget->setPageStep(STEP_SIZE);
+                sliderEditWidget->setTickInterval(STEP_SIZE);
+                sliderEditWidget->setTickPosition(QSlider::TicksBelow);
+                sliderEditWidget->setStyle(QStyleFactory::create("Fusion"));
+                connect(sliderEditWidget, &QSlider::valueChanged,
+                    this, [this, row, sliderEditWidget] (int value) {
+                    const QStringList ANIMATION_SPEEDS { "Lethargic",
+                        "Slow", "Moving", "Fast", "Swift", "Quick" };
+                    const QString TOOLTIP_TEXT =
+                        I18N(ANIMATION_SPEEDS[value]);
+                    QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT,
+                        sliderEditWidget);
+                    mSettingChanges[row] = true;
+                    mApplyButton->setEnabled(true);
+                });
+                QLabel* HINT_LABEL = qobject_cast<QLabel*>
+                    (getLabelWidgetFromFormRow(sliderEditWidget, row));
+                if (HINT_LABEL) {
+                    HINT_LABEL->installEventFilter(
+                        new SettingsDescriptionHints(this, THIS_HINT));
+                }
+                sliderEditWidget->installEventFilter(
+                    new AnimationFlavorHints(sliderEditWidget));
+                continue;
+            }
+
             if (THIS_KEY == SettingsHelper::BACKGROUND_OPACITY) {
                 connect(sliderEditWidget, &QSlider::valueChanged,
                     this, [this, row, sliderEditWidget] (int value) {
@@ -654,13 +728,26 @@ ConfigDialog::createConfigDialog() {
                         new SettingsDescriptionHints(this, THIS_HINT));
                 }
                 sliderEditWidget->installEventFilter(
-                    new PercentageHints(sliderEditWidget));
+                    new OpacityHints(sliderEditWidget));
                 continue;
             }
 
             if (THIS_KEY == SettingsHelper::BACKGROUND_SIZE) {
+                const int STEP_SIZE = 10;
+                sliderEditWidget->setSingleStep(STEP_SIZE);
+                sliderEditWidget->setPageStep(STEP_SIZE);
+                sliderEditWidget->setTickInterval(STEP_SIZE);
+                sliderEditWidget->setTickPosition(QSlider::TicksBelow);
+                sliderEditWidget->setStyle(QStyleFactory::create("Fusion"));
                 connect(sliderEditWidget, &QSlider::valueChanged,
                     this, [this, row, sliderEditWidget] (int value) {
+                    const int SNAPPED_VALUE = ((value + STEP_SIZE / 2) /
+                        STEP_SIZE) * STEP_SIZE;
+                    if (value != SNAPPED_VALUE) {
+                        const QSignalBlocker BLOCKER(sliderEditWidget);
+                        sliderEditWidget->setValue(SNAPPED_VALUE);
+                        value = SNAPPED_VALUE;
+                    }
                     const QString TOOLTIP_TEXT = QString::number(
                         value) + "%";
                     QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT,
@@ -714,6 +801,12 @@ ConfigDialog::createConfigDialog() {
 
             // Nice tooltip on slow hover.
             if (THIS_KEY == SettingsHelper::AUTOHIDE_DELAY) {
+                const int STEP_SIZE = 1;
+                sliderEditWidget->setSingleStep(STEP_SIZE);
+                sliderEditWidget->setPageStep(STEP_SIZE);
+                sliderEditWidget->setTickInterval(STEP_SIZE);
+                sliderEditWidget->setTickPosition(QSlider::TicksBelow);
+                sliderEditWidget->setStyle(QStyleFactory::create("Fusion"));
                 connect(sliderEditWidget, &QSlider::valueChanged,
                     this, [this, row, sliderEditWidget] (int value) {
                     const QString I18N_TIME = (value == 1) ?
