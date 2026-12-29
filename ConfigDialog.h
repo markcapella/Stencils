@@ -111,6 +111,16 @@ class ConfigDialog : public QDialog {
         void createConfigDialog();
 
         /**
+         * Update Reset button enabled state.
+         */
+        void updateResetButtonState();
+
+        /**
+         * Update Apply button enabled state.
+         */
+        void updateApplyButtonState();
+
+        /**
          * Called on Ok button of Dialog clicked.
          */
         void okConfigDialog();

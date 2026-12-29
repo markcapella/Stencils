@@ -139,11 +139,6 @@ class SettingsHelper {
               .valueType = SLIDER_VALUETYPE, .initialValue = "3",
               .rangeMinimum = 2, .rangeMaximum = 15
             },
-            { .tabname = GENERAL_TABNAME, .name = TRAIL_LENGTH,
-              .hint = TRAIL_LENGTH_HINT,
-              .valueType = SLIDER_VALUETYPE, .initialValue = "2",
-              .rangeMinimum = 0, .rangeMaximum = 4
-            },
 
             { .tabname = GENERAL_TABNAME, .name = "divider1", .hint = "",
               .valueType = DIVIDER_VALUETYPE, .initialValue = "5",
@@ -151,6 +146,11 @@ class SettingsHelper {
               .rangeMaximum = numeric_limits<int>::max()
             },
 
+            { .tabname = GENERAL_TABNAME, .name = TRAIL_LENGTH,
+              .hint = TRAIL_LENGTH_HINT,
+              .valueType = SLIDER_VALUETYPE, .initialValue = "2",
+              .rangeMinimum = 0, .rangeMaximum = 4
+            },
             { .tabname = GENERAL_TABNAME, .name = ENABLE_TRAIL_COLOR,
               .hint = ENABLE_TRAIL_COLOR_HINT,
               .valueType = BOOL_VALUETYPE, .initialValue = "false",
