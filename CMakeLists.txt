@@ -14,7 +14,7 @@ set(APP_NAME "Stencils")
 set(APP_DESC "🌹 A trigonometric desktop dazzler for thoughtful moments.")
 
 set(APP_VERSION "26.12.29")
-set(APP_VERSION_MINOR "00")
+set(APP_VERSION_MINOR "01")
 
 set(APP_AUTHOR "Mark James Capella")
 set(ORG_NAME "skyrmion.inc")
