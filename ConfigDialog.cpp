@@ -85,25 +85,8 @@ ConfigDialog::ConfigDialog(QWidget* parent) : QDialog(parent) {
     mApplyButton->setAutoDefault(false);
     mCancelButton->setAutoDefault(false);
 
-    const bool SHOULD_DISPLAY_ICONS = mSettingsHelper->
-        getBoolSetting(SettingsHelper::SHOW_ICONS_ON_BUTTONS);
-    if (SHOULD_DISPLAY_ICONS) {
-        mTabWidget->setTabIcon(0, QIcon::fromTheme("preferences-desktop"));
-        mTabWidget->setTabIcon(1, QIcon::fromTheme("preferences-other"));
-        mResetButton->setIcon(QIcon::fromTheme("edit-undo"));
-        mAboutButton->setIcon(QIcon::fromTheme("help-about"));
-        mOkButton->setIcon(QIcon::fromTheme("dialog-ok"));
-        mApplyButton->setIcon(QIcon::fromTheme("dialog-ok-apply"));
-        mCancelButton->setIcon(QIcon::fromTheme("dialog-cancel"));
-    } else {
-        mTabWidget->setTabIcon(0, QIcon());
-        mTabWidget->setTabIcon(1, QIcon());
-        mResetButton->setIcon(QIcon());
-        mAboutButton->setIcon(QIcon());
-        mOkButton->setIcon(QIcon());
-        mApplyButton->setIcon(QIcon());
-        mCancelButton->setIcon(QIcon());
-    }
+    // Set or clear Tab & Button icons.
+    setDialogIcons();
 
     // Create Buttons Layout, add all buttons.
     mButtonLayout = new QHBoxLayout();
@@ -338,7 +321,7 @@ ConfigDialog::loadConfigDialog() {
         const QString THIS_DEFAULT_VALUE = THIS_SETTING.initialValue;
 
         // Ignore Divider lines.
-        if (THIS_VALUETYPE == SettingsHelper::SettingsHelper::DIVIDER_VALUETYPE) {
+        if (THIS_VALUETYPE == SettingsHelper::DIVIDER_VALUETYPE) {
             continue;
         }
 
@@ -419,7 +402,7 @@ ConfigDialog::loadConfigDialogWithDefaults() {
         const QString THIS_DEFAULT_VALUE = THIS_SETTING.initialValue;
 
         // Ignore Divider lines.
-        if (THIS_VALUETYPE == SettingsHelper::SettingsHelper::DIVIDER_VALUETYPE) {
+        if (THIS_VALUETYPE == SettingsHelper::DIVIDER_VALUETYPE) {
             continue;
         }
 
@@ -534,7 +517,7 @@ ConfigDialog::createConfigDialog() {
         const QString I18N_DISPLAY_KEY = I18N(THIS_KEY);
 
         // Get QLineEdit for Divider lines.
-        if (THIS_VALUETYPE == SettingsHelper::SettingsHelper::DIVIDER_VALUETYPE) {
+        if (THIS_VALUETYPE == SettingsHelper::DIVIDER_VALUETYPE) {
             QLabel* dividerWidget = new QLabel(this);
             dividerWidget->setObjectName(THIS_KEY);
             const int SLIDER_HEIGHT_VALUE = mSettingsHelper->
@@ -589,63 +572,6 @@ ConfigDialog::createConfigDialog() {
             sliderEditWidget->setObjectName(THIS_KEY);
             sliderEditWidget->setFixedWidth(160);
             addFormRow(row, I18N_DISPLAY_KEY, sliderEditWidget);
-
-            if (THIS_KEY == SettingsHelper::DOT_SIZE) {
-                const int STEP_SIZE = 1;
-                sliderEditWidget->setSingleStep(STEP_SIZE);
-                sliderEditWidget->setPageStep(STEP_SIZE);
-                sliderEditWidget->setTickInterval(STEP_SIZE);
-                sliderEditWidget->setTickPosition(QSlider::TicksBelow);
-                sliderEditWidget->setStyle(QStyleFactory::create("Fusion"));
-                connect(sliderEditWidget, &QSlider::valueChanged,
-                    this, [this, row, sliderEditWidget] (int value) {
-                    const QString I18N_PIXELS = (value == 1) ?
-                            I18N("pixel") : I18N("pixels");
-                    const QString TOOLTIP_TEXT = QString::number(value) +
-                        " " + I18N_PIXELS;
-                    QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT,
-                        sliderEditWidget);
-                    mSettingChanges[row] = true;
-                    mApplyButton->setEnabled(true);
-                });
-                QLabel* HINT_LABEL = qobject_cast<QLabel*>
-                    (getLabelWidgetFromFormRow(sliderEditWidget, row));
-                if (HINT_LABEL) {
-                    HINT_LABEL->installEventFilter(
-                        new SettingsDescriptionHints(this, THIS_HINT));
-                }
-                sliderEditWidget->installEventFilter(
-                    new PixelSizeHints(sliderEditWidget));
-                continue;
-            }
-
-            if (THIS_KEY == SettingsHelper::TRAIL_LENGTH) {
-                const int STEP_SIZE = 1;
-                sliderEditWidget->setSingleStep(STEP_SIZE);
-                sliderEditWidget->setPageStep(STEP_SIZE);
-                sliderEditWidget->setTickInterval(STEP_SIZE);
-                sliderEditWidget->setTickPosition(QSlider::TicksBelow);
-                sliderEditWidget->setStyle(QStyleFactory::create("Fusion"));
-                connect(sliderEditWidget, &QSlider::valueChanged,
-                    this, [this, row, sliderEditWidget] (int value) {
-                    const QStringList TRAIL_LENGTHS { "Shortest", "Short",
-                        "Medium", "Long", "Longest" };
-                    const QString TOOLTIP_TEXT = I18N(TRAIL_LENGTHS[value]);
-                    QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT,
-                        sliderEditWidget);
-                    mSettingChanges[row] = true;
-                    mApplyButton->setEnabled(true);
-                });
-                QLabel* HINT_LABEL = qobject_cast<QLabel*>(
-                    getLabelWidgetFromFormRow(sliderEditWidget, row));
-                if (HINT_LABEL) {
-                    HINT_LABEL->installEventFilter(
-                        new SettingsDescriptionHints(this, THIS_HINT));
-                }
-                sliderEditWidget->installEventFilter(
-                    new TrailLengthHints(sliderEditWidget));
-                continue;
-            }
 
             if (THIS_KEY == SettingsHelper::ANIMATION_SPEED) {
                 const int STEP_SIZE = 25;
@@ -707,6 +633,85 @@ ConfigDialog::createConfigDialog() {
                 }
                 sliderEditWidget->installEventFilter(
                     new AnimationFlavorHints(sliderEditWidget));
+                continue;
+            }
+
+            if (THIS_KEY == SettingsHelper::ANIMATION_OPACITY) {
+                connect(sliderEditWidget, &QSlider::valueChanged,
+                    this, [this, row, sliderEditWidget] (int value) {
+                    const int VALUE_PCT = 100 * value / 255;
+                    const QString TOOLTIP_TEXT =
+                        QString::number(VALUE_PCT) + "%";
+                    QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT,
+                        sliderEditWidget);
+                    mSettingChanges[row] = true;
+                    mApplyButton->setEnabled(true);
+                });
+                QLabel* HINT_LABEL = qobject_cast<QLabel*>
+                    (getLabelWidgetFromFormRow(sliderEditWidget, row));
+                if (HINT_LABEL) {
+                    HINT_LABEL->installEventFilter(
+                        new SettingsDescriptionHints(this, THIS_HINT));
+                }
+                sliderEditWidget->installEventFilter(
+                    new OpacityHints(sliderEditWidget));
+                continue;
+            }
+
+            if (THIS_KEY == SettingsHelper::DOT_SIZE) {
+                const int STEP_SIZE = 1;
+                sliderEditWidget->setSingleStep(STEP_SIZE);
+                sliderEditWidget->setPageStep(STEP_SIZE);
+                sliderEditWidget->setTickInterval(STEP_SIZE);
+                sliderEditWidget->setTickPosition(QSlider::TicksBelow);
+                sliderEditWidget->setStyle(QStyleFactory::create("Fusion"));
+                connect(sliderEditWidget, &QSlider::valueChanged,
+                    this, [this, row, sliderEditWidget] (int value) {
+                    const QString I18N_PIXELS = (value == 1) ?
+                            I18N("pixel") : I18N("pixels");
+                    const QString TOOLTIP_TEXT = QString::number(value) +
+                        " " + I18N_PIXELS;
+                    QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT,
+                        sliderEditWidget);
+                    mSettingChanges[row] = true;
+                    mApplyButton->setEnabled(true);
+                });
+                QLabel* HINT_LABEL = qobject_cast<QLabel*>
+                    (getLabelWidgetFromFormRow(sliderEditWidget, row));
+                if (HINT_LABEL) {
+                    HINT_LABEL->installEventFilter(
+                        new SettingsDescriptionHints(this, THIS_HINT));
+                }
+                sliderEditWidget->installEventFilter(
+                    new PixelSizeHints(sliderEditWidget));
+                continue;
+            }
+
+            if (THIS_KEY == SettingsHelper::TRAIL_LENGTH) {
+                const int STEP_SIZE = 1;
+                sliderEditWidget->setSingleStep(STEP_SIZE);
+                sliderEditWidget->setPageStep(STEP_SIZE);
+                sliderEditWidget->setTickInterval(STEP_SIZE);
+                sliderEditWidget->setTickPosition(QSlider::TicksBelow);
+                sliderEditWidget->setStyle(QStyleFactory::create("Fusion"));
+                connect(sliderEditWidget, &QSlider::valueChanged,
+                    this, [this, row, sliderEditWidget] (int value) {
+                    const QStringList TRAIL_LENGTHS { "Shortest", "Short",
+                        "Medium", "Long", "Longest" };
+                    const QString TOOLTIP_TEXT = I18N(TRAIL_LENGTHS[value]);
+                    QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT,
+                        sliderEditWidget);
+                    mSettingChanges[row] = true;
+                    mApplyButton->setEnabled(true);
+                });
+                QLabel* HINT_LABEL = qobject_cast<QLabel*>(
+                    getLabelWidgetFromFormRow(sliderEditWidget, row));
+                if (HINT_LABEL) {
+                    HINT_LABEL->installEventFilter(
+                        new SettingsDescriptionHints(this, THIS_HINT));
+                }
+                sliderEditWidget->installEventFilter(
+                    new TrailLengthHints(sliderEditWidget));
                 continue;
             }
 
@@ -883,7 +888,7 @@ ConfigDialog::acceptConfigDialog() {
             THIS_SETTING.valueType;
 
         // Ignore Divider lines.
-        if (THIS_VALUETYPE == SettingsHelper::SettingsHelper::DIVIDER_VALUETYPE) {
+        if (THIS_VALUETYPE == SettingsHelper::DIVIDER_VALUETYPE) {
             continue;
         }
 
@@ -957,26 +962,8 @@ ConfigDialog::acceptConfigDialog() {
     // Translate controls to new lang for next time.
     translateConfigDialog();
 
-    // Myabe reset icon images.
-    const bool SHOULD_DISPLAY_ICONS = mSettingsHelper->
-        getBoolSetting(SettingsHelper::SHOW_ICONS_ON_BUTTONS);
-    if (SHOULD_DISPLAY_ICONS) {
-        mTabWidget->setTabIcon(0, QIcon::fromTheme("preferences-desktop"));
-        mTabWidget->setTabIcon(1, QIcon::fromTheme("preferences-other"));
-        mResetButton->setIcon(QIcon::fromTheme("edit-undo"));
-        mAboutButton->setIcon(QIcon::fromTheme("help-about"));
-        mOkButton->setIcon(QIcon::fromTheme("dialog-ok"));
-        mApplyButton->setIcon(QIcon::fromTheme("dialog-ok-apply"));
-        mCancelButton->setIcon(QIcon::fromTheme("dialog-cancel"));
-    } else {
-        mTabWidget->setTabIcon(0, QIcon());
-        mTabWidget->setTabIcon(1, QIcon());
-        mResetButton->setIcon(QIcon());
-        mAboutButton->setIcon(QIcon());
-        mOkButton->setIcon(QIcon());
-        mApplyButton->setIcon(QIcon());
-        mCancelButton->setIcon(QIcon());
-    }
+    // Set or clear Tab & Button icons.
+    setDialogIcons();
 
     // Done.
     mSettingChanges.fill(false);
@@ -1015,6 +1002,36 @@ ConfigDialog::resizeEvent(QResizeEvent* event) {
     const QSize CONFIG_SIZE = event->size();
     mSettingsHelper->setConfigDialogWidth(CONFIG_SIZE.width());
     mSettingsHelper->setConfigDialogHeight(CONFIG_SIZE.height());
+}
+
+/**
+ * Set or clear Tab & Button icons.
+ */
+void
+ConfigDialog::setDialogIcons() {
+    const bool SHOULD_DISPLAY_ICONS = mSettingsHelper->
+        getBoolSetting(SettingsHelper::SHOW_ICONS_ON_BUTTONS);
+
+    if (SHOULD_DISPLAY_ICONS) {
+        mTabWidget->setTabIcon(0, QIcon::fromTheme("Stencils-general"));
+        mTabWidget->setTabIcon(1, QIcon::fromTheme("Stencils-background"));
+        mTabWidget->setTabIcon(2, QIcon::fromTheme("Stencils-advanced"));
+        mResetButton->setIcon(QIcon::fromTheme("edit-undo"));
+        mAboutButton->setIcon(QIcon::fromTheme("help-about"));
+        mOkButton->setIcon(QIcon::fromTheme("dialog-ok"));
+        mApplyButton->setIcon(QIcon::fromTheme("dialog-ok-apply"));
+        mCancelButton->setIcon(QIcon::fromTheme("dialog-cancel"));
+        return;
+    }
+
+    mTabWidget->setTabIcon(0, QIcon());
+    mTabWidget->setTabIcon(1, QIcon());
+    mTabWidget->setTabIcon(2, QIcon());
+    mResetButton->setIcon(QIcon());
+    mAboutButton->setIcon(QIcon());
+    mOkButton->setIcon(QIcon());
+    mApplyButton->setIcon(QIcon());
+    mCancelButton->setIcon(QIcon());
 }
 
 /**

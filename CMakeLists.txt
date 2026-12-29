@@ -13,8 +13,8 @@
 set(APP_NAME "Stencils")
 set(APP_DESC "🌹 A trigonometric desktop dazzler for thoughtful moments.")
 
-set(APP_VERSION "26.12.27")
-set(APP_VERSION_MINOR "02")
+set(APP_VERSION "26.12.28")
+set(APP_VERSION_MINOR "00")
 
 set(APP_AUTHOR "Mark James Capella")
 set(ORG_NAME "skyrmion.inc")
@@ -205,15 +205,8 @@ install(TARGETS ${WIDGET_PROJECT} DESTINATION bin)
 ##
 # Install App & Button icons.
 #
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/resources/${APP_NAME}.png"
-    DESTINATION "${ICON_PATH}"
-        RENAME ${APP_NAME}.png)
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/resources/${APP_NAME}-pinIn.png"
-    DESTINATION "${ICON_PATH}"
-        RENAME ${APP_NAME}-pinIn.png)
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/resources/${APP_NAME}-pinOut.png"
-    DESTINATION "${ICON_PATH}"
-        RENAME ${APP_NAME}-pinOut.png)
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/icons/"
+    DESTINATION "${ICON_PATH}")
 
 ##
 # Install .desktop.

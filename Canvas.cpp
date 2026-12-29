@@ -265,6 +265,7 @@ Canvas::initCanvas() {
         shaderStages[1].module = mRoseFragShaderModule;
         shaderStages[1].pName = "main";
 
+        //
         VkVertexInputBindingDescription vertexBinding{};
         vertexBinding.binding = 0;
         vertexBinding.stride = sizeof(RoseDot);
@@ -655,9 +656,23 @@ Canvas::drawCanvas() {
         // Draw Rose trail, use Rose animation settings.
         const float DOT_SIZE = mSettingsHelper->getIntSetting(
             SettingsHelper::DOT_SIZE);
-        const PushConstants PUSH_CONSTANTS{static_cast<float>(mCanvasWidth),
-            static_cast<float>(mCanvasHeight), 0.0f, DOT_SIZE, 0.0f
-        };
+        const float ANIMATION_OPACITY = mSettingsHelper->getIntSetting(
+            SettingsHelper::ANIMATION_OPACITY) / 255.0f;
+
+        const bool ENABLE_TRAIL_COLOR = mSettingsHelper->
+            getBoolSetting(SettingsHelper::ENABLE_TRAIL_COLOR);
+        const XRenderColor TRAIL_COLOR = mSettingsHelper->
+            getColorSetting(SettingsHelper::TRAIL_COLOR);
+
+        const PushConstants PUSH_CONSTANTS {
+            static_cast<float>(mCanvasWidth),
+            static_cast<float>(mCanvasHeight),
+            0.0f, DOT_SIZE, static_cast<float>(TRAIL_COUNT),
+            ANIMATION_OPACITY, ENABLE_TRAIL_COLOR ? 1 :
+                0, TRAIL_COLOR.red / 65535.0f,
+                    TRAIL_COLOR.green / 65535.0f,
+                        TRAIL_COLOR.blue / 65535.0f };
+
         vkCmdPushConstants(mCommandBuffer, mPipelineLayout,
             VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
             0, sizeof(PushConstants), &PUSH_CONSTANTS);
@@ -1114,12 +1129,12 @@ Canvas::createRoseBuffer() {
         return false;
     }
 
+    // Rose Buffers.
     if (vkBindBufferMemory(mDevice, mRoseBuffer,
         mRoseBufferMemory, 0) != VK_SUCCESS) {
         cout << "Failed to bind Rose vertex buffer memory." << endl;
         return false;
     }
-
     if (vkMapMemory(mDevice, mRoseBufferMemory, 0, VK_WHOLE_SIZE,
         0, &mRoseMappedMemory) != VK_SUCCESS) {
         cout << "Failed to map Rose vertex buffer memory." << endl;

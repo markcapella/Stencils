@@ -23,21 +23,6 @@ class Canvas {
 
     public:
 
-        // Push constant layouts.
-        struct alignas(16) PushConstants {
-            float canvasWidth, canvasHeight;
-            float time;
-            float dotSize;
-            float trailLength;
-        };
-
-        struct GlowPushConstants {
-            float center[2];
-            float radius;
-            float intensity;
-            float color[4];
-        };
-
         /**
          * Rose animation dot.
          */
@@ -48,6 +33,33 @@ class Canvas {
             float green{0.0f};
             float blue{0.0f};
         };
+
+        /**
+         * Animation PushConstants.
+         */
+        struct alignas(16) PushConstants {
+            float canvasWidth;
+            float canvasHeight;
+            float time;
+            float dotSize;
+            float trailLength;
+            float animationOpacity;
+            int useCustomTrailColor;
+            float customTrailRed;
+            float customTrailGreen;
+            float customTrailBlue;
+        };
+
+        /**
+         * Glow PushConstants.
+         */
+        struct GlowPushConstants {
+            float center[2];
+            float radius;
+            float intensity;
+            float color[4];
+        };
+
 
         /**
          * Canvas constructor.

@@ -23,6 +23,7 @@ class SettingsHelper {
 
         // Tab groups.
         static inline const QString GENERAL_TABNAME              = "General";
+        static inline const QString BACKGROUND_TABNAME           = "Background";
         static inline const QString ADVANCED_TABNAME             = "Advanced";
 
         /**
@@ -30,14 +31,18 @@ class SettingsHelper {
          */
         static inline const QString ANIMATION_FLAVOR             = "Animation Flavor";
         static inline const QString ANIMATION_SPEED              = "Animation Speed";
+        static inline const QString ANIMATION_OPACITY            = "Animation Opacity";
 
         static inline const QString DOT_SIZE                     = "Dot Size";
         static inline const QString TRAIL_LENGTH                 = "Trail Length";
 
+        static inline const QString ENABLE_TRAIL_COLOR           = "Enable Trail Color";
+        static inline const QString TRAIL_COLOR                  = "Trail Color";
+
         static inline const QString ENABLE_BACKGROUND            = "Enable Background";
+        static inline const QString BACKGROUND_SIZE              = "Background Size";
         static inline const QString BACKGROUND_COLOR             = "Background Color";
         static inline const QString BACKGROUND_OPACITY           = "Background Opacity";
-        static inline const QString BACKGROUND_SIZE              = "Background Size";
 
         static inline const QString APP_LANGUAGE                 = "Language";
 
@@ -57,14 +62,18 @@ class SettingsHelper {
          */
         static inline const QString ANIMATION_FLAVOR_HINT        = "Select the animation flavor, from lethargic to quick.";
         static inline const QString ANIMATION_SPEED_HINT         = "Select the animation speed, from slowest to fastest.";
+        static inline const QString ANIMATION_OPACITY_HINT       = "Select the Animation Opacity, from low to full color.";
 
         static inline const QString DOT_SIZE_HINT                = "Select the animation dot size, from smaller to larger.";
         static inline const QString TRAIL_LENGTH_HINT            = "Select the animation trail length, from shortest to longest.";
 
+        static inline const QString ENABLE_TRAIL_COLOR_HINT      = "Enable Trail Color selection, other than the default random.";
+        static inline const QString TRAIL_COLOR_HINT             = "Select a Trail Color, other that the default random.";
+
         static inline const QString ENABLE_BACKGROUND_HINT       = "Select whether or not to display a background.";
+        static inline const QString BACKGROUND_SIZE_HINT         = "Select the background size.";
         static inline const QString BACKGROUND_COLOR_HINT        = "Select the background color.";
         static inline const QString BACKGROUND_OPACITY_HINT      = "Select the background color opacity.";
-        static inline const QString BACKGROUND_SIZE_HINT         = "Select the background size.";
 
         static inline const QString APP_LANGUAGE_HINT            = "Select the language used in these dialogs.";
 
@@ -102,6 +111,7 @@ class SettingsHelper {
         static inline const vector<SettingsProperty> PROPERTIES = {
 
             // Widget Tab.
+
             { .tabname = GENERAL_TABNAME, .name = ANIMATION_FLAVOR,
               .hint = ANIMATION_FLAVOR_HINT,
               .valueType = SLIDER_VALUETYPE, .initialValue = "5",
@@ -111,6 +121,11 @@ class SettingsHelper {
               .hint = ANIMATION_SPEED_HINT,
               .valueType = SLIDER_VALUETYPE, .initialValue = "100",
               .rangeMinimum = 25, .rangeMaximum = 500
+            },
+            { .tabname = GENERAL_TABNAME, .name = ANIMATION_OPACITY,
+              .hint = ANIMATION_OPACITY_HINT,
+              .valueType = SLIDER_VALUETYPE, .initialValue = "255",
+              .rangeMinimum = 5, .rangeMaximum = 255
             },
 
             { .tabname = GENERAL_TABNAME, .name = "divider0", .hint = "",
@@ -136,34 +151,49 @@ class SettingsHelper {
               .rangeMaximum = numeric_limits<int>::max()
             },
 
-            { .tabname = GENERAL_TABNAME, .name = ENABLE_BACKGROUND,
+            { .tabname = GENERAL_TABNAME, .name = ENABLE_TRAIL_COLOR,
+              .hint = ENABLE_TRAIL_COLOR_HINT,
+              .valueType = BOOL_VALUETYPE, .initialValue = "false",
+              .rangeMinimum = numeric_limits<int>::min(),
+              .rangeMaximum = numeric_limits<int>::max()
+            },
+            { .tabname = GENERAL_TABNAME, .name = TRAIL_COLOR,
+              .hint = TRAIL_COLOR_HINT,
+              .valueType = COLOR_VALUETYPE, .initialValue = "#ff00ff",
+              .rangeMinimum = numeric_limits<int>::min(),
+              .rangeMaximum = numeric_limits<int>::max()
+            },
+
+            // Background Tab.
+
+            { .tabname = BACKGROUND_TABNAME, .name = ENABLE_BACKGROUND,
               .hint = ENABLE_BACKGROUND_HINT,
               .valueType = BOOL_VALUETYPE, .initialValue = "true",
               .rangeMinimum = numeric_limits<int>::min(),
               .rangeMaximum = numeric_limits<int>::max()
             },
 
-            { .tabname = GENERAL_TABNAME, .name = "divider2", .hint = "",
+            { .tabname = BACKGROUND_TABNAME, .name = "divider2", .hint = "",
               .valueType = DIVIDER_VALUETYPE, .initialValue = "5",
               .rangeMinimum = numeric_limits<int>::min(),
               .rangeMaximum = numeric_limits<int>::max()
             },
 
-            { .tabname = GENERAL_TABNAME, .name = BACKGROUND_COLOR,
+            { .tabname = BACKGROUND_TABNAME, .name = BACKGROUND_SIZE,
+              .hint = BACKGROUND_SIZE_HINT,
+              .valueType = SLIDER_VALUETYPE, .initialValue = "100",
+              .rangeMinimum = 10, .rangeMaximum = 150
+            },
+            { .tabname = BACKGROUND_TABNAME, .name = BACKGROUND_COLOR,
               .hint = BACKGROUND_COLOR_HINT,
               .valueType = COLOR_VALUETYPE, .initialValue = "#ff00ff",
               .rangeMinimum = numeric_limits<int>::min(),
               .rangeMaximum = numeric_limits<int>::max()
             },
-            { .tabname = GENERAL_TABNAME, .name = BACKGROUND_OPACITY,
+            { .tabname = BACKGROUND_TABNAME, .name = BACKGROUND_OPACITY,
               .hint = BACKGROUND_OPACITY_HINT,
-              .valueType = SLIDER_VALUETYPE, .initialValue = "175",
-              .rangeMinimum = 0, .rangeMaximum = 255
-            },
-            { .tabname = GENERAL_TABNAME, .name = BACKGROUND_SIZE,
-              .hint = BACKGROUND_SIZE_HINT,
-              .valueType = SLIDER_VALUETYPE, .initialValue = "100",
-              .rangeMinimum = 10, .rangeMaximum = 150
+              .valueType = SLIDER_VALUETYPE, .initialValue = "192",
+              .rangeMinimum = 5, .rangeMaximum = 255
             },
 
             // Advanced Widget Tab.

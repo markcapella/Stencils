@@ -124,13 +124,17 @@ class ConfigDialog : public QDialog {
          * Send an event to the X11 thread telling it to update
          * with new user config settings.
          */
-        void sendConfigDialogUpdatedEvent(
-            const bool canvasNeedsRedraw);
+        void sendConfigDialogUpdatedEvent(const bool canvasNeedsRedraw);
 
         /**
          * Keep users preferred Dialog size.
          */
         void resizeEvent(QResizeEvent* event) override;
+
+        /**
+         * Set or clear Tab & Button icons.
+         */
+        void setDialogIcons();
 
         /**
          * Show this apps "About" dialog.

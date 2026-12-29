@@ -1,9 +1,19 @@
+
 #version 450
 
 layout(location = 0) in vec3 vertexColor;
 layout(location = 1) in vec2 dotCoord;
 
 layout(location = 0) out vec4 outColor;
+
+layout(push_constant) uniform PushConstants {
+    float canvasWidth;
+    float canvasHeight;
+    float time;
+    float dotSize;
+    float trailLength;
+    float animationOpacity;
+} pc;
 
 const float DOT_CENTER = 0.5;
 const float DOT_RADIUS = 0.5;
@@ -19,6 +29,8 @@ void main() {
         DOT_RADIUS,
         distance
     );
+
+    alpha *= pc.animationOpacity;
 
     outColor = vec4(vertexColor, alpha);
 }

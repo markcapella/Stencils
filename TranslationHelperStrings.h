@@ -583,54 +583,6 @@ const QStringList SHOW_ICONS_ON_BUTTONS_SET = {
 /**
  * Settings Hints.
  */
-const QStringList DOT_SIZE = {
-    "Dot Size",
-    "Punktgröße",
-    "Tamaño de punto",
-    "Taille du point",
-    "Dimensione punto",
-    "ドットサイズ",
-    "Puntgrootte",
-    "Tamanho do ponto",
-    "Размер точки"
-};
-
-const QStringList DOT_SIZE_HINT = {
-    "Select the animation dot size, from smaller to larger.",
-    "Wählen Sie die Punktgröße der Animation, von kleiner bis größer.",
-    "Seleccione el tamaño del punto de la animación, de menor a mayor.",
-    "Sélectionnez la taille du point d'animation, de plus petite à plus grande.",
-    "Seleziona la dimensione del punto dell'animazione, da più piccola a più grande.",
-    "アニメーションのドット サイズを小さいものから大きいものまで選択します。",
-    "Selecteer de animatiepuntgrootte, van kleiner naar groter.",
-    "Selecione o tamanho do ponto da animação, do menor para o maior.",
-    "Выберите размер точки анимации от меньшего к большему."
-};
-
-const QStringList ANIMATION_SPEED = {
-    "Animation Speed",
-    "Animationsgeschwindigkeit",
-    "Velocidad de animación",
-    "Vitesse d'animation",
-    "Velocità di animazione",
-    "アニメーションの速度",
-    "Animatiesnelheid",
-    "Velocidade de animação",
-    "Скорость анимации"
-};
-
-const QStringList ANIMATION_SPEED_HINT = {
-    "Select the animation speed, from slowest to fastest.",
-    "Wählen Sie die Animationsgeschwindigkeit aus, von der langsamsten bis zur schnellsten.",
-    "Seleccione la velocidad de la animación, de más lenta a más rápida.",
-    "Sélectionnez la vitesse d'animation, de la plus lente à la plus rapide.",
-    "Seleziona la velocità dell'animazione, dalla più lenta alla più veloce.",
-    "アニメーションの速度を最も遅いものから最も速いものまで選択します。",
-    "Selecteer de animatiesnelheid, van langzaam naar snel.",
-    "Selecione a velocidade da animação, da mais lenta para a mais rápida.",
-    "Выберите скорость анимации: от самой медленной до самой быстрой."
-};
-
 const QStringList ANIMATION_FLAVOR = {
     "Animation Flavor",
     "Animationsgeschmack",
@@ -691,6 +643,72 @@ const QStringList ANIMATION_FLAVOR_QUICK_HINT = {
     "素早い", "Snel", "Rápido", "Быстрый"
 };
 
+const QStringList ANIMATION_SPEED = {
+    "Animation Speed",
+    "Animationsgeschwindigkeit",
+    "Velocidad de animación",
+    "Vitesse d'animation",
+    "Velocità di animazione",
+    "アニメーションの速度",
+    "Animatiesnelheid",
+    "Velocidade de animação",
+    "Скорость анимации"
+};
+
+const QStringList ANIMATION_SPEED_HINT = {
+    "Select the animation speed, from slowest to fastest.",
+    "Wählen Sie die Animationsgeschwindigkeit aus, von der langsamsten bis zur schnellsten.",
+    "Seleccione la velocidad de la animación, de más lenta a más rápida.",
+    "Sélectionnez la vitesse d'animation, de la plus lente à la plus rapide.",
+    "Seleziona la velocità dell'animazione, dalla più lenta alla più veloce.",
+    "アニメーションの速度を最も遅いものから最も速いものまで選択します。",
+    "Selecteer de animatiesnelheid, van langzaam naar snel.",
+    "Selecione a velocidade da animação, da mais lenta para a mais rápida.",
+    "Выберите скорость анимации: от самой медленной до самой быстрой."
+};
+
+const QStringList ANIMATION_OPACITY = {
+    "Animation Opacity",
+    "Animationsdeckkraft",
+    "Opacidad de animación",
+    "Opacité de l'animation",
+    "Opacità dell'animazione",
+    "アニメーションの不透明度",
+    "Animatie dekking",
+    "Opacidade da animação",
+    "Непрозрачность анимации"
+};
+
+const QStringList ANIMATION_OPACITY_HINT = {
+    "Select the Animation Opacity, from low to full color.",
+    "Wählen Sie die Animationsdeckkraft aus, von niedrig bis vollfarbig.",
+    "Seleccione la Opacidad de la animación, desde color bajo hasta color completo.",
+    "Sélectionnez l'opacité de l'animation, de faible à pleine couleur.",
+    "Seleziona l'opacità dell'animazione, dal colore basso a quello completo.",
+    "アニメーションの不透明度を低カラーからフルカラーまで選択します。",
+    "Selecteer de animatiedekking, van laag tot volledig in kleur.",
+    "Selecione a Opacidade da Animação, de baixa a colorida.",
+    "Выберите непрозрачность анимации от низкой до полноцветной."
+};
+
+const QStringList DOT_SIZE = {
+    "Dot Size",
+    "Punktgröße", "Tamaño de punto", "Taille du point",
+    "Dimensione punto", "ドットサイズ", "Puntgrootte", "Tamanho do ponto",
+    "Размер точки"
+};
+
+const QStringList DOT_SIZE_HINT = {
+    "Select the animation dot size, from smaller to larger.",
+    "Wählen Sie die Punktgröße der Animation, von kleiner bis größer.",
+    "Seleccione el tamaño del punto de la animación, de menor a mayor.",
+    "Sélectionnez la taille du point d'animation, de plus petite à plus grande.",
+    "Seleziona la dimensione del punto dell'animazione, da più piccola a più grande.",
+    "アニメーションのドット サイズを小さいものから大きいものまで選択します。",
+    "Selecteer de animatiepuntgrootte, van kleiner naar groter.",
+    "Selecione o tamanho do ponto da animação, do menor para o maior.",
+    "Выберите размер точки анимации от меньшего к большему."
+};
 
 const QStringList TRAIL_LENGTH = {
     "Trail Length",
@@ -774,6 +792,54 @@ const QStringList TRAIL_LENGTH_LONGEST_HINT = {
     "Langste",
     "Mais longo",
     "Самый длинный"
+};
+
+const QStringList ENABLE_TRAIL_COLOR = {
+    "Enable Trail Color",
+    "Aktivieren Sie die Spurfarbe",
+    "Habilitar color de ruta",
+    "Activer la couleur du sentier",
+    "Abilita colore traccia",
+    "軌跡の色を有効にする",
+    "Schakel spoorkleur in",
+    "Ativar cor da trilha",
+    "Включить цвет следа"
+};
+
+const QStringList ENABLE_TRAIL_COLOR_HINT = {
+    "Enable Trail Color selection, other than the default random.",
+    "Aktivieren Sie die Auswahl der Spurfarbe, außer der standardmäßigen Zufallsauswahl.",
+    "Habilite la selección de color de rastro, que no sea el aleatorio predeterminado.",
+    "Activez la sélection de la couleur du sentier, autre que la couleur aléatoire par défaut.",
+    "Abilita la selezione del colore della traccia, diverso da quello casuale predefinito.",
+    "デフォルトのランダム以外のトレイルカラー選択を有効にします。",
+    "Schakel Trail Color-selectie in, anders dan de standaard willekeurige kleur.",
+    "Habilite a seleção da Cor da trilha, diferente da aleatória padrão.",
+    "Включите выбор цвета следа, отличного от случайного по умолчанию."
+};
+
+const QStringList TRAIL_COLOR = {
+    "Trail Color",
+    "Trail-Farbe",
+    "Color del rastro",
+    "Couleur du sentier",
+    "Colore della traccia",
+    "トレイルカラー",
+    "Trail kleur",
+    "Cor da trilha",
+    "Цвет тропы"
+};
+
+const QStringList TRAIL_COLOR_HINT = {
+    "Select a Trail Color, other that the default random.",
+    "Wählen Sie eine andere Spurfarbe als die standardmäßige Zufallsfarbe.",
+    "Seleccione un color de ruta que no sea el aleatorio predeterminado.",
+    "Sélectionnez une couleur de piste, autre que la couleur aléatoire par défaut.",
+    "Seleziona un colore della traccia, diverso da quello casuale predefinito.",
+    "デフォルトのランダム以外の軌跡の色を選択します。",
+    "Selecteer een spoorkleur, anders dan de standaard willekeurige kleur.",
+    "Selecione uma Cor de Trilha, diferente da aleatória padrão.",
+    "Выберите цвет следа, отличный от случайного по умолчанию."
 };
 
 const QStringList ENABLE_BACKGROUND = {
@@ -1002,6 +1068,13 @@ const QStringList GENERAL_TABNAME = {
     "一般的な", "Algemeen", "Em geral", "Общий"
 };
 
+
+const QStringList BACKGROUND_TABNAME = {
+    "Background",
+    "Hintergrund", "Fondo", "Arrière-plan", "Sfondo",
+    "背景", "Achtergrond", "Fundo", "Фон"
+};
+
 const QStringList ADVANCED_TABNAME_SET = {
     "Advanced", "Fortgeschritten", "avanzada", "Avancé", "Avanzato",
     "高度な", "Geavanceerd", "Avançado", "Продвинутый"
@@ -1037,19 +1110,21 @@ const vector<QStringList> ALL_TRANSLATIONS = {
     RESET_TRANSLATION_SET,
     SHOW_ICONS_ON_BUTTONS_SET,
 
-    DOT_SIZE, DOT_SIZE_HINT,
+    ANIMATION_FLAVOR, ANIMATION_FLAVOR_HINT,
+    ANIMATION_FLAVOR_LETHARGIC_HINT, ANIMATION_FLAVOR_SLOW_HINT,
+    ANIMATION_FLAVOR_MOVING_HINT, ANIMATION_FLAVOR_FAST_HINT,
+    ANIMATION_FLAVOR_SWIFT_HINT, ANIMATION_FLAVOR_QUICK_HINT,
+    ANIMATION_SPEED, ANIMATION_SPEED_HINT,
+    ANIMATION_OPACITY, ANIMATION_OPACITY_HINT,
 
+    DOT_SIZE, DOT_SIZE_HINT,
     TRAIL_LENGTH, TRAIL_LENGTH_HINT,
     TRAIL_LENGTH_SHORTEST_HINT, TRAIL_LENGTH_SHORT_HINT,
     TRAIL_LENGTH_MEDIUM_HINT, TRAIL_LENGTH_LONG_HINT,
     TRAIL_LENGTH_LONGEST_HINT,
 
-    ANIMATION_SPEED, ANIMATION_SPEED_HINT,
-
-    ANIMATION_FLAVOR, ANIMATION_FLAVOR_HINT,
-    ANIMATION_FLAVOR_LETHARGIC_HINT, ANIMATION_FLAVOR_SLOW_HINT,
-    ANIMATION_FLAVOR_MOVING_HINT, ANIMATION_FLAVOR_FAST_HINT,
-    ANIMATION_FLAVOR_SWIFT_HINT, ANIMATION_FLAVOR_QUICK_HINT,
+    ENABLE_TRAIL_COLOR, ENABLE_TRAIL_COLOR_HINT,
+    TRAIL_COLOR, TRAIL_COLOR_HINT,
 
     ENABLE_BACKGROUND, ENABLE_BACKGROUND_HINT,
     BACKGROUND_COLOR, BACKGROUND_COLOR_HINT,
@@ -1058,7 +1133,6 @@ const vector<QStringList> ALL_TRANSLATIONS = {
 
     SECONDS_TRANSLATION_SET, SECOND_TRANSLATION_SET,
     PIXEL_SET, PIXELS_SET,
-
 
     /**
      * Settings hints.
@@ -1077,6 +1151,5 @@ const vector<QStringList> ALL_TRANSLATIONS = {
     /**
      * Slider value hints.
      */
-    GENERAL_TABNAME,
-    ADVANCED_TABNAME_SET
+    GENERAL_TABNAME, BACKGROUND_TABNAME, ADVANCED_TABNAME_SET
 };
