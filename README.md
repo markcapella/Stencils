@@ -1,13 +1,13 @@
 
 # Stencils
 
-<img src="resources/Stencils.png" alt="Stencils" width="150"/>
+<img src="icons/Stencils.png" alt="Stencils" width="150"/>
 
 <p align="center">
-  <img src="resources/StencilsVideoLight.gif"
-        width="48%" alt="Stencils Light"/>
-  <img src="resources/StencilsVideoDark.gif"
-        width="48%" alt="Stencils Dark"/>
+    <img src="resources/StencilsVideoLight.gif" width="48%"
+        alt="Stencils Light"/>
+    <img src="resources/StencilsVideoDark.gif"  width="48%"
+        alt="Stencils Dark"/>
 </p>
 
 ## Description
