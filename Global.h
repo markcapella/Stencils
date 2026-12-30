@@ -6,6 +6,7 @@
  *
  */
 // Standard C libraries.
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>

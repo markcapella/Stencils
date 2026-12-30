@@ -279,11 +279,14 @@ StickyWindow::createX11Window() {
         defineWindowCanvasPosition();
     }
 
+    // Sanity check widget window size.
+    normalizeWindowGeometry();
+
     // Create window @ position & size.
     XSetWindowAttributes wAttrs;
     wAttrs.colormap = mColorMap;
     wAttrs.border_pixel = 0;
-    wAttrs.event_mask = OBSERVABLE_EVENTS;
+    wAttrs.event_mask = OBSERVABLE_WINDOW_EVENTS;
 
     mX11Window = XCreateWindow(mDisplay, RootWindow(mDisplay,
         mVisualInfoStruct.screen), mSettingsHelper->getWindowXPos(),
@@ -299,9 +302,10 @@ StickyWindow::createX11Window() {
     }
 
     // Filter events we care to see in event loop.
-    XSelectInput(mDisplay, mX11Window, OBSERVABLE_EVENTS);
     XSelectInput(mDisplay, DefaultRootWindow(mDisplay),
-        SubstructureNotifyMask | PropertyChangeMask);
+        OBSERVABLE_ROOT_WINDOW_EVENTS);
+
+    XSelectInput(mDisplay, mX11Window, OBSERVABLE_WINDOW_EVENTS);
     XSetWMProtocols(mDisplay, mX11Window, &mCloseAppMessage, 1);
 
     // Set procID on our window, for RecentsHelper().
@@ -380,6 +384,56 @@ StickyWindow::defineWindowOnFirstRun() {
         mSettingsHelper->getWindowWidth()) / 2);
     mSettingsHelper->setWindowYPos((SCREEN_HEIGHT -
         mSettingsHelper->getWindowHeight()) / 2);
+}
+
+/**
+ * Normalize window geometry to the available screen size.
+ */
+void
+StickyWindow::normalizeWindowGeometry() {
+    const int SCREEN_WIDTH = WidthOfScreen(DefaultScreenOfDisplay(
+        mDisplay));
+    const int SCREEN_HEIGHT = HeightOfScreen(DefaultScreenOfDisplay(
+        mDisplay));
+
+    const int ORIGINAL_WIDTH = static_cast<int>(mSettingsHelper->
+        getWindowWidth());
+    const int ORIGINAL_HEIGHT = static_cast<int>(mSettingsHelper->
+        getWindowHeight());
+    const int ORIGINAL_X = static_cast<int>(mSettingsHelper->
+        getWindowXPos());
+    const int ORIGINAL_Y = static_cast<int>(mSettingsHelper->
+        getWindowYPos());
+
+    // Clamp window size to screen dimensions.
+    const int WINDOW_WIDTH = min(ORIGINAL_WIDTH, SCREEN_WIDTH);
+    const int WINDOW_HEIGHT = min(ORIGINAL_HEIGHT, SCREEN_HEIGHT);
+
+    // Keep window within screen boundaries.
+    const int WINDOW_X = clamp(ORIGINAL_X, 0, SCREEN_WIDTH - WINDOW_WIDTH);
+    const int WINDOW_Y = clamp(ORIGINAL_Y, 0, SCREEN_HEIGHT - WINDOW_HEIGHT);
+
+    const bool GEOMETRY_CHANGED = WINDOW_WIDTH != ORIGINAL_WIDTH ||
+        WINDOW_HEIGHT != ORIGINAL_HEIGHT || WINDOW_X != ORIGINAL_X ||
+        WINDOW_Y != ORIGINAL_Y;
+    if (!GEOMETRY_CHANGED) {
+        return;
+    }
+
+    if (WINDOW_WIDTH != ORIGINAL_WIDTH || WINDOW_HEIGHT != ORIGINAL_HEIGHT) {
+        mSettingsHelper->setWindowWidth(WINDOW_WIDTH);
+        mSettingsHelper->setWindowHeight(WINDOW_HEIGHT);
+    }
+    if (WINDOW_X != ORIGINAL_X || WINDOW_Y != ORIGINAL_Y) {
+        mSettingsHelper->setWindowXPos(WINDOW_X);
+        mSettingsHelper->setWindowYPos(WINDOW_Y);
+    }
+
+    // Update live window when already created.
+    if (mX11Window != X11_NONE) {
+        XMoveResizeWindow(mDisplay, mX11Window, WINDOW_X, WINDOW_Y,
+            WINDOW_WIDTH, WINDOW_HEIGHT);
+    }
 }
 
 /**
@@ -495,10 +549,10 @@ StickyWindow::updateAllWindowButtons() {
     mMoveButton->setX(0);
     mMoveButton->setY(0);
 
-    mSizeButton->setX(mSettingsHelper->
-        getWindowWidth() - Button::BUTTON_WIDTH);
-    mSizeButton->setY(mSettingsHelper->
-        getWindowHeight() - Button::BUTTON_HEIGHT);
+    mSizeButton->setX(mSettingsHelper-> getWindowWidth() -
+        Button::BUTTON_WIDTH);
+    mSizeButton->setY(mSettingsHelper->getWindowHeight() -
+        Button::BUTTON_HEIGHT);
 }
 
 /**
@@ -749,16 +803,24 @@ StickyWindow::handleX11EventQueue() {
                 break;
 
             // Type = 22; ConfigureNotify.
-            case ConfigureNotify:
+            case ConfigureNotify: {
+                // Root window geometry changed.
+                if (event.xconfigure.window == DefaultRootWindow(
+                    mDisplay)) {
+                    normalizeWindowGeometry();
+                    break;
+                }
                 if (event.xconfigure.window != mX11Window) {
                     break;
                 }
+                // Our window geometry changed.
                 XTranslateCoordinates(mDisplay, mX11Window,
-                    DefaultRootWindow(mDisplay), 0, 0,
-                    &mTranslatePosX, &mTranslatePosY, &mTranslateWindow);
+                    DefaultRootWindow(mDisplay), 0, 0, &mTranslatePosX,
+                    &mTranslatePosY, &mTranslateWindow);
                 resize(mTranslatePosX, mTranslatePosY,
                     event.xconfigure.width, event.xconfigure.height);
                 break;
+            }
 
             case MotionNotify: {
                 // Are we moving or sizing the window?
@@ -1047,58 +1109,55 @@ void
 StickyWindow::resizeWindowToPoint(const QPoint position) {
     mIsSizingWindow = true;
 
-    // Don't allow sizing below window minimum.
-    const QRect ORIGINAL_WINDOW = QRect(QPoint(mSettingsHelper->
-        getWindowXPos(), mSettingsHelper->getWindowYPos()),
-        QSize(mSettingsHelper->getWindowWidth(), mSettingsHelper->
-        getWindowHeight())
-    );
+    // Get original window position.
+    const QPoint ORIGINAL_POSITION = QPoint(mSettingsHelper->
+        getWindowXPos(), mSettingsHelper->getWindowYPos());
 
-    // Get new square window size, enforcing minimum and screen edge.
-    const QPoint ORIGINAL_POSITION = ORIGINAL_WINDOW.topLeft();
+    // Calculate requested square size.
     const int SNAP_SIZE = 3;
     const QPoint DIFF_POSITION = position - ORIGINAL_POSITION;
 
-    const int SNAP_DISTANCE = ((max(DIFF_POSITION.x() -
-        mDragResizeButtonOffset.x(), DIFF_POSITION.y() -
-        mDragResizeButtonOffset.y()) + SNAP_SIZE - 1) /
-        SNAP_SIZE) * SNAP_SIZE;
-    QSize newWindowSize = QSize(SNAP_DISTANCE, SNAP_DISTANCE);
+    const int REQUESTED_DISTANCE = max(0, max(
+        DIFF_POSITION.x() - mDragResizeButtonOffset.x(),
+        DIFF_POSITION.y() - mDragResizeButtonOffset.y()));
 
-    // Enforce window min & max width.
-    const double SCREEN_WIDTH = WidthOfScreen(
+    const int SNAP_DISTANCE = ((REQUESTED_DISTANCE +
+        SNAP_SIZE - 1) / SNAP_SIZE) * SNAP_SIZE;
+
+    // Determine available screen dimensions.
+    const int SCREEN_WIDTH = WidthOfScreen(
         DefaultScreenOfDisplay(mDisplay));
-    const double NEW_WINDOW_WIDTH = newWindowSize.width();
-    newWindowSize.setWidth(min(max(mSettingsHelper->
-        getWindowMinimumWidth(), NEW_WINDOW_WIDTH), SCREEN_WIDTH));
-
-    // Enforce window min & max height.
-    const double SCREEN_HEIGHT = HeightOfScreen(
+    const int SCREEN_HEIGHT = HeightOfScreen(
         DefaultScreenOfDisplay(mDisplay));
-    const double NEW_WINDOW_HEIGHT = newWindowSize.height();
-    newWindowSize.setHeight(min(max(mSettingsHelper->
-        getWindowMinimumHeight(), NEW_WINDOW_HEIGHT), SCREEN_HEIGHT));
 
-    // Enforce window edges.
-    const int NEW_WINDOW_RIGHT_POS = mSettingsHelper->getWindowXPos() +
-        newWindowSize.width();
-    if (NEW_WINDOW_RIGHT_POS > SCREEN_WIDTH) {
-        newWindowSize.setWidth(SCREEN_WIDTH - mSettingsHelper->
-            getWindowXPos());
-    }
-    const int NEW_WINDOW_BOTTOM_POS = mSettingsHelper->getWindowYPos() +
-        newWindowSize.height();
-    if (NEW_WINDOW_BOTTOM_POS > SCREEN_HEIGHT) {
-        newWindowSize.setHeight(SCREEN_HEIGHT - mSettingsHelper->
-            getWindowYPos());
-    }
+    const int MAXIMUM_WINDOW_SIZE = max(0, min(
+        SCREEN_WIDTH - ORIGINAL_POSITION.x(),
+        SCREEN_HEIGHT - ORIGINAL_POSITION.y()));
+
+    // Enforce square minimum and maximum dimensions.
+    const int MINIMUM_WINDOW_SIZE = max(
+        mSettingsHelper->getWindowMinimumWidth(),
+        mSettingsHelper->getWindowMinimumHeight());
+
+    const int MINIMUM_SNAP_SIZE = ((MINIMUM_WINDOW_SIZE +
+        SNAP_SIZE - 1) / SNAP_SIZE) * SNAP_SIZE;
+
+    const int MAXIMUM_SNAP_SIZE =
+        (MAXIMUM_WINDOW_SIZE / SNAP_SIZE) * SNAP_SIZE;
+
+    const int NEW_WINDOW_SIZE = min(
+        max(SNAP_DISTANCE, MINIMUM_SNAP_SIZE),
+        MAXIMUM_SNAP_SIZE);
+
+    const QSize NEW_WINDOW_DIMENSIONS(
+        NEW_WINDOW_SIZE, NEW_WINDOW_SIZE);
 
     // All is good, resize the window with new size.
-    mSettingsHelper->setWindowWidth(newWindowSize.width());
-    mSettingsHelper->setWindowHeight(newWindowSize.height());
+    mSettingsHelper->setWindowWidth(NEW_WINDOW_DIMENSIONS.width());
+    mSettingsHelper->setWindowHeight(NEW_WINDOW_DIMENSIONS.height());
 
-    XResizeWindow(mDisplay, mX11Window, mSettingsHelper->
-        getWindowWidth(), mSettingsHelper->getWindowHeight());
+    XResizeWindow(mDisplay, mX11Window, NEW_WINDOW_DIMENSIONS.width(),
+        NEW_WINDOW_DIMENSIONS.height());
 
     // Resize canvas.
     updateAllWindowButtons();
@@ -1167,15 +1226,10 @@ StickyWindow::maybeAdjustWindowOverhang() {
     // the safest position where all is on screen. resizeWindowToPoint()
     // ensures the window is always smaller than screen / desktop size.
     if (doesWindowOverhang) {
-        const bool ALLOW_OVERHANG = mSettingsHelper->
-            getBoolSetting(SettingsHelper::DESKTOP_OVERHANG);
-        if (!ALLOW_OVERHANG) {
-            mSettingsHelper->setWindowXPos(windowTopLeft->x());
-            mSettingsHelper->setWindowYPos(windowTopLeft->y());
-            XMoveWindow(mDisplay, mX11Window,
-                mSettingsHelper->getWindowXPos(),
-                mSettingsHelper->getWindowYPos());
-        }
+        mSettingsHelper->setWindowXPos(windowTopLeft->x());
+        mSettingsHelper->setWindowYPos(windowTopLeft->y());
+        XMoveWindow(mDisplay, mX11Window, mSettingsHelper->
+            getWindowXPos(), mSettingsHelper->getWindowYPos());
     }
 }
 

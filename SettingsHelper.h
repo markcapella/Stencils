@@ -58,8 +58,6 @@ class SettingsHelper {
             "Allow Desktop Drag";
         static inline const QString PREFERRED_DESKTOP =
             "Preferred Desktop";
-        static inline const QString DESKTOP_OVERHANG =
-            "Allow Desktop Overhang";
 
         static inline const QString AUTOHIDE_CONTROLS =
             "Auto hide Controls";
@@ -111,9 +109,6 @@ class SettingsHelper {
         static inline const QString PREFERRED_DESKTOP_HINT =
             "Enable the widget on all desktops, or on one preferred "
             "desktop.";
-        static inline const QString DESKTOP_OVERHANG_HINT =
-            "Enable the widget to extend beyond the right or bottom "
-            "edges of the desktop.";
 
         static inline const QString AUTOHIDE_CONTROLS_HINT =
             "Enable or disable automatic hide of the control buttons.";
@@ -321,21 +316,21 @@ SettingsHelper::PROPERTIES = {
       .name = SettingsHelper::DOT_SIZE,
       .hint = SettingsHelper::DOT_SIZE_HINT,
       .valueType = SettingsHelper::SLIDER_VALUETYPE,
-      .initialValue = "3", .rangeMinimum = 2, .rangeMaximum = 15
+      .initialValue = "5", .rangeMinimum = 2, .rangeMaximum = 40
     },
-
     { .tabname = SettingsHelper::GENERAL_TABNAME,
-      .name = "divider1",
-      .valueType = SettingsHelper::DIVIDER_VALUETYPE,
-      .initialValue = "5"
-    },
-
-    { .tabname = SettingsHelper::GENERAL_TABNAME,
-      .name = SettingsHelper::TRAIL_LENGTH,
+       .name = SettingsHelper::TRAIL_LENGTH,
       .hint = SettingsHelper::TRAIL_LENGTH_HINT,
       .valueType = SettingsHelper::SLIDER_VALUETYPE,
       .initialValue = "2", .rangeMinimum = 0, .rangeMaximum = 4
     },
+
+    { .tabname = SettingsHelper::GENERAL_TABNAME,
+      .name = "divider15",
+      .valueType = SettingsHelper::DIVIDER_VALUETYPE,
+      .initialValue = "5"
+    },
+
     { .tabname = SettingsHelper::GENERAL_TABNAME,
       .name = SettingsHelper::ENABLE_TRAIL_COLOR,
       .hint = SettingsHelper::ENABLE_TRAIL_COLOR_HINT,
@@ -355,16 +350,10 @@ SettingsHelper::PROPERTIES = {
     { .tabname = SettingsHelper::BACKGROUND_TABNAME,
       .name = SettingsHelper::ENABLE_BACKGROUND,
       .hint = SettingsHelper::ENABLE_BACKGROUND_HINT,
+      .sectionNameDecorations = true,
       .valueType = SettingsHelper::BOOL_VALUETYPE,
-      .initialValue = "true"
+      .initialValue = "true",
     },
-
-    { .tabname = SettingsHelper::BACKGROUND_TABNAME,
-      .name = "divider2",
-      .valueType = SettingsHelper::DIVIDER_VALUETYPE,
-      .initialValue = "5"
-    },
-
     { .tabname = SettingsHelper::BACKGROUND_TABNAME,
       .name = SettingsHelper::BACKGROUND_SIZE,
       .hint = SettingsHelper::BACKGROUND_SIZE_HINT,
@@ -392,7 +381,6 @@ SettingsHelper::PROPERTIES = {
       .valueType = SettingsHelper::COMBOBOX_VALUETYPE,
       .initialValue = "en"
     },
-
     { .tabname = SettingsHelper::ADVANCED_TABNAME,
       .name = "divider3",
       .valueType = SettingsHelper::DIVIDER_VALUETYPE,
@@ -406,50 +394,6 @@ SettingsHelper::PROPERTIES = {
       .initialValue = "true"
     },
     { .tabname = SettingsHelper::ADVANCED_TABNAME,
-      .name = SettingsHelper::ALLOW_DESKTOP_DRAG,
-      .hint = SettingsHelper::ALLOW_DESKTOP_DRAG_HINT,
-      .valueType = SettingsHelper::BOOL_VALUETYPE,
-      .initialValue = "true"
-    },
-    { .tabname = SettingsHelper::ADVANCED_TABNAME,
-      .name = SettingsHelper::PREFERRED_DESKTOP,
-      .hint = SettingsHelper::PREFERRED_DESKTOP_HINT,
-      .valueType = SettingsHelper::SLIDER_VALUETYPE,
-      .initialValue = "-1"
-    },
-    { .tabname = SettingsHelper::ADVANCED_TABNAME,
-      .name = SettingsHelper::DESKTOP_OVERHANG,
-      .hint = SettingsHelper::DESKTOP_OVERHANG_HINT,
-      .valueType = SettingsHelper::BOOL_VALUETYPE,
-      .initialValue = "false"
-    },
-
-    { .tabname = SettingsHelper::ADVANCED_TABNAME,
-      .name = "divider4",
-      .valueType = SettingsHelper::DIVIDER_VALUETYPE,
-      .initialValue = "5"
-    },
-
-    { .tabname = SettingsHelper::ADVANCED_TABNAME,
-      .name = SettingsHelper::AUTOHIDE_CONTROLS,
-      .hint = SettingsHelper::AUTOHIDE_CONTROLS_HINT,
-      .valueType = SettingsHelper::BOOL_VALUETYPE,
-      .initialValue = "false"
-    },
-    { .tabname = SettingsHelper::ADVANCED_TABNAME,
-      .name = SettingsHelper::AUTOHIDE_DELAY,
-      .hint = SettingsHelper::AUTOHIDE_DELAY_HINT,
-      .valueType = SettingsHelper::SLIDER_VALUETYPE,
-      .initialValue = "4", .rangeMinimum = 1, .rangeMaximum = 9
-    },
-
-    { .tabname = SettingsHelper::ADVANCED_TABNAME,
-      .name = "divider5",
-      .valueType = SettingsHelper::DIVIDER_VALUETYPE,
-      .initialValue = "5"
-    },
-
-    { .tabname = SettingsHelper::ADVANCED_TABNAME,
       .name = SettingsHelper::SHOW_SETTINGS_HINTS,
       .hint = SettingsHelper::SHOW_SETTINGS_HINTS_HINT,
       .valueType = SettingsHelper::BOOL_VALUETYPE,
@@ -460,5 +404,44 @@ SettingsHelper::PROPERTIES = {
       .hint = SettingsHelper::SHOW_ICONS_ON_BUTTONS_HINT,
       .valueType = SettingsHelper::BOOL_VALUETYPE,
       .initialValue = "true"
+    },
+    { .tabname = SettingsHelper::ADVANCED_TABNAME,
+      .name = "divider35",
+      .valueType = SettingsHelper::DIVIDER_VALUETYPE,
+      .initialValue = "5"
+    },
+
+    { .tabname = SettingsHelper::ADVANCED_TABNAME,
+      .name = SettingsHelper::ALLOW_DESKTOP_DRAG,
+      .hint = SettingsHelper::ALLOW_DESKTOP_DRAG_HINT,
+      .sectionNameDecorations = true,
+      .valueType = SettingsHelper::BOOL_VALUETYPE,
+      .initialValue = "true"
+    },
+    { .tabname = SettingsHelper::ADVANCED_TABNAME,
+      .name = SettingsHelper::PREFERRED_DESKTOP,
+      .hint = SettingsHelper::PREFERRED_DESKTOP_HINT,
+      .valueType = SettingsHelper::SLIDER_VALUETYPE,
+      .initialValue = "-1"
+    },
+    { .tabname = SettingsHelper::ADVANCED_TABNAME,
+      .name = "divider4",
+      .valueType = SettingsHelper::DIVIDER_VALUETYPE,
+      .initialValue = "5"
+    },
+
+    { .tabname = SettingsHelper::ADVANCED_TABNAME,
+      .name = SettingsHelper::AUTOHIDE_CONTROLS,
+      .hint = SettingsHelper::AUTOHIDE_CONTROLS_HINT,
+      .sectionNameDecorations = true,
+      .valueType = SettingsHelper::BOOL_VALUETYPE,
+      .initialValue = "false"
+    },
+    { .tabname = SettingsHelper::ADVANCED_TABNAME,
+      .name = SettingsHelper::AUTOHIDE_DELAY,
+      .hint = SettingsHelper::AUTOHIDE_DELAY_HINT,
+      .valueType = SettingsHelper::SLIDER_VALUETYPE,
+      .initialValue = "4", .rangeMinimum = 1, .rangeMaximum = 9
     }
+
 };

@@ -117,8 +117,20 @@ ConfigDialog::ConfigDialog(QWidget* parent) : QDialog(parent) {
     connect(mCancelButton, &QPushButton::clicked, this,
         &ConfigDialog::reject);
 
+    //
+    connect(mTabWidget, &QTabWidget::currentChanged,
+        this, [this] (int) {
+        QTimer::singleShot(0, this, [this] {
+            alignDecoratedFormRows();
+        });
+    });
+
     // Init settings change list, size / value.
     mSettingChanges.fill(false, SettingsHelper::PROPERTIES.size());
+
+    //
+    mMainLayout->activate();
+    alignDecoratedFormRows();
 }
 
 /**
@@ -169,6 +181,27 @@ ConfigDialog::addFormRow(const int row, const QString key,
 }
 
 /**
+ * This helper adds a full-width widget to a form row.
+ */
+void
+ConfigDialog::addSpanningFormRow(const int row, QWidget* widget) {
+    if (row < 0 || row >= SettingsHelper::PROPERTIES.size()) {
+        return;
+    }
+
+    const QString TAB_NAME = SettingsHelper::PROPERTIES[row].tabname;
+
+    for (int tab = 0; tab < mSettingsTabs.size(); tab++) {
+        if (mSettingsTabs[tab].tabName == TAB_NAME) {
+            if (mSettingsTabs[tab].form) {
+                mSettingsTabs[tab].form->addRow(widget);
+            }
+            return;
+        }
+    }
+}
+
+/**
  * This helper called from createConfigDialog() is used to
  * retrieve the label widget associated with a setting row,
  * for displaying translated floating hints.
@@ -185,6 +218,13 @@ ConfigDialog::getLabelWidgetFromFormRow(QWidget* widget,
     for (int tab = 0; tab < mSettingsTabs.size(); tab++) {
         if (formRow < mSettingsTabs[tab].settingCount) {
             if (mSettingsTabs[tab].form) {
+                const QLayoutItem* SPANNING_ITEM = mSettingsTabs[tab].
+                    form->itemAt(formRow, QFormLayout::SpanningRole);
+                if (SPANNING_ITEM) {
+                    QWidget* ROW_WIDGET = SPANNING_ITEM->widget();
+                    return ROW_WIDGET ?
+                        ROW_WIDGET->findChild<QLabel*>() : nullptr;
+                }
                 return mSettingsTabs[tab].form->labelForField(widget);
             }
             return nullptr;
@@ -214,35 +254,18 @@ ConfigDialog::getFieldRoleWidgetFromFormRow(const int row) {
             if (mSettingsTabs[tab].form) {
                 const QLayoutItem* FIELD_ITEM = mSettingsTabs[tab].
                     form->itemAt(formRow, QFormLayout::FieldRole);
-                return FIELD_ITEM ? FIELD_ITEM->widget() : nullptr;
-            }
-            return nullptr;
-        }
-        formRow -= mSettingsTabs[tab].settingCount;
-    }
-
-    return nullptr;
-}
-
-/**
- * This helper called from translateConfigDialog() is used to
- * retrieve the Label Role layout item from the form containing
- * the specified settings row, when user changes preferred app
- * language.
- */
-QLayoutItem*
-ConfigDialog::getLabelRoleLayoutFromFormRow(const int row) {
-
-    if (row < 0 || row >= SettingsHelper::PROPERTIES.size()) {
-        return nullptr;
-    }
-
-    int formRow = row;
-    for (int tab = 0; tab < mSettingsTabs.size(); tab++) {
-        if (formRow < mSettingsTabs[tab].settingCount) {
-            if (mSettingsTabs[tab].form) {
-                return mSettingsTabs[tab].form->
-                    itemAt(formRow, QFormLayout::LabelRole);
+                if (FIELD_ITEM) {
+                    return FIELD_ITEM->widget();
+                }
+                const QLayoutItem* SPANNING_ITEM = mSettingsTabs[tab].
+                    form->itemAt(formRow, QFormLayout::SpanningRole);
+                if (SPANNING_ITEM) {
+                    QWidget* ROW_WIDGET = SPANNING_ITEM->widget();
+                    if (ROW_WIDGET) {
+                        return ROW_WIDGET->findChild<QWidget*>(
+                            SettingsHelper::PROPERTIES[row].name);
+                    }
+                }
             }
             return nullptr;
         }
@@ -278,13 +301,11 @@ ConfigDialog::translateConfigDialog() {
         }
 
         // All others get re-translated.
-        const QLayoutItem* ROW = getLabelRoleLayoutFromFormRow(row);
-        if (ROW) {
-            QLabel* label = qobject_cast<QLabel*>(ROW->widget());
-            if (label) {
-                const QString VALUE = I18N(THIS_SETTING.name);
-                label->setText(VALUE);
-            }
+        QWidget* FIELD_WIDGET = getFieldRoleWidgetFromFormRow(row);
+        QLabel* LABEL = FIELD_WIDGET ? qobject_cast<QLabel*>(
+            getLabelWidgetFromFormRow(FIELD_WIDGET, row)) : nullptr;
+        if (LABEL) {
+            LABEL->setText(I18N(THIS_SETTING.name));
         }
     }
 
@@ -293,7 +314,7 @@ ConfigDialog::translateConfigDialog() {
         mTabWidget->setTabText(tab, I18N(mSettingsTabs[tab].tabName));
     }
 
-    // Retranslate & reset controls.
+   // Retranslate & reset controls.
     mResetButton->setText(I18N("Reset"));
     mAboutButton->setText(I18N("About"));
     mOkButton->setText(I18N("Ok"));
@@ -305,6 +326,10 @@ ConfigDialog::translateConfigDialog() {
     mOkButton->clearFocus();
     mApplyButton->clearFocus();
     mCancelButton->clearFocus();
+
+    // Realign decorated rows after translation.
+    mMainLayout->activate();
+    alignDecoratedFormRows();
 }
 
 /**
@@ -541,17 +566,33 @@ ConfigDialog::createConfigDialog() {
         if (THIS_VALUETYPE == SettingsHelper::BOOL_VALUETYPE) {
             QCheckBox* checkboxWidget = new QCheckBox(this);
             checkboxWidget->setObjectName(THIS_KEY);
+            if (THIS_SETTING.sectionNameDecorations) {
+                checkboxWidget->setSizePolicy(QSizePolicy::Expanding,
+                    QSizePolicy::Preferred);
+                checkboxWidget->setStyleSheet("QCheckBox {border-bottom:"
+                    " 2px solid palette(mid);}");
+            }
             addFormRow(row, I18N_DISPLAY_KEY, checkboxWidget);
-            connect(checkboxWidget, &QCheckBox::toggled,
-                this, [this, row] (bool checked) {
-                updateApplyButtonState();
-            });
-            QLabel* HINT_LABEL = qobject_cast<QLabel*>
+            QLabel* hintLabel = qobject_cast<QLabel*>
                 (getLabelWidgetFromFormRow(checkboxWidget, row));
-            if (HINT_LABEL) {
-                HINT_LABEL->installEventFilter(
+            if (hintLabel) {
+                if (THIS_SETTING.sectionNameDecorations) {
+                    hintLabel->setAlignment(Qt::AlignLeft |
+                        Qt::AlignVCenter);
+                    hintLabel->setSizePolicy(QSizePolicy::Expanding,
+                        QSizePolicy::Preferred);
+                    hintLabel->setStyleSheet("QLabel { font-weight: bold;"
+                        "border: 2px solid palette(mid); border-top: none;"
+                        "border-left: none; border-right: none;}"
+                    );
+                }
+                hintLabel->installEventFilter(
                     new SettingsDescriptionHints(this, THIS_HINT));
             }
+            connect(checkboxWidget, &QCheckBox::toggled,
+                this, [this, row] (bool) {
+                updateApplyButtonState();
+            });
             continue;
         }
 
@@ -966,6 +1007,129 @@ ConfigDialog::updateApplyButtonState() {
     }
 
     mApplyButton->setEnabled(mSettingChanges.contains(true));
+}
+
+/**
+ * Align decorated Boolean rows with the active form field column.
+ */
+void
+ConfigDialog::alignDecoratedFormRows() {
+    if (!mTabWidget) {
+        return;
+    }
+
+    const int CURRENT_TAB = mTabWidget->currentIndex();
+    if (CURRENT_TAB < 0 || CURRENT_TAB >= mSettingsTabs.size()) {
+        return;
+    }
+
+    QFormLayout* FORM = mSettingsTabs[CURRENT_TAB].form;
+    if (FORM) {
+        FORM->activate();
+    } else {
+        return;
+    }
+
+    // Find an ordinary form label to control label-column width.
+    QLabel* FORM_LABEL = nullptr;
+    for (int row = 0; row < FORM->rowCount(); row++) {
+        const QLayoutItem* LABEL_ITEM = FORM->itemAt(row,
+            QFormLayout::LabelRole);
+        if (!LABEL_ITEM) {
+            continue;
+        }
+        QLabel* CANDIDATE = qobject_cast<QLabel*>(LABEL_ITEM->widget());
+        if (CANDIDATE && !CANDIDATE->text().isEmpty()) {
+            FORM_LABEL = CANDIDATE;
+            break;
+        }
+    }
+    if (!FORM_LABEL) {
+        return;
+    }
+
+    // Reset previous expansion before measuring translations.
+    FORM_LABEL->setMinimumWidth(0);
+    FORM->activate();
+
+    // Find the widest decorated setting name.
+    int DECORATED_LABEL_WIDTH = 0;
+    for (int row = 0; row < FORM->rowCount(); row++) {
+        const QLayoutItem* SPANNING_ITEM = FORM->itemAt(row,
+            QFormLayout::SpanningRole);
+        if (!SPANNING_ITEM) {
+            continue;
+        }
+        QWidget* ROW_WIDGET = SPANNING_ITEM->widget();
+        if (!ROW_WIDGET || ROW_WIDGET->objectName() !=
+            "sectionNameDecorationsRow") {
+            continue;
+        }
+        QLabel* HINT_LABEL = ROW_WIDGET->findChild<QLabel*>();
+        if (HINT_LABEL) {
+            DECORATED_LABEL_WIDTH = max(DECORATED_LABEL_WIDTH,
+                HINT_LABEL->sizeHint().width());
+        }
+    }
+    if (DECORATED_LABEL_WIDTH == 0) {
+        return;
+    }
+
+    // Expand the actual form label column when necessary.
+    FORM_LABEL->setMinimumWidth(DECORATED_LABEL_WIDTH);
+    FORM->activate();
+
+    // Find the actual field column position.
+    QWidget* FIELD_WIDGET = nullptr;
+    for (int row = 0; row < FORM->rowCount(); row++) {
+        const QLayoutItem* FIELD_ITEM = FORM->itemAt(row,
+            QFormLayout::FieldRole);
+        if (!FIELD_ITEM || !FIELD_ITEM->widget()) {
+            continue;
+        }
+        QWidget* CANDIDATE = FIELD_ITEM->widget();
+        if (CANDIDATE->objectName() == "sectionNameDecorationsRow") {
+            continue;
+        }
+        FIELD_WIDGET = CANDIDATE;
+        break;
+    }
+    if (!FIELD_WIDGET) {
+        return;
+    }
+
+    // Align decorated rows with the expanded field column.
+    const QPoint FIELD_GLOBAL = FIELD_WIDGET->mapToGlobal(QPoint(0, 0));
+
+    for (int row = 0; row < FORM->rowCount(); row++) {
+        const QLayoutItem* SPANNING_ITEM = FORM->itemAt(
+            row, QFormLayout::SpanningRole);
+        if (!SPANNING_ITEM) {
+            continue;
+        }
+        QWidget* ROW_WIDGET = SPANNING_ITEM->widget();
+        if (!ROW_WIDGET || ROW_WIDGET->objectName() !=
+            "sectionNameDecorationsRow") {
+            continue;
+        }
+        QLabel* HINT_LABEL = ROW_WIDGET->findChild<QLabel*>();
+        QHBoxLayout* ROW_LAYOUT = qobject_cast<QHBoxLayout*>(
+            ROW_WIDGET->layout());
+        if (!HINT_LABEL || !ROW_LAYOUT) {
+            continue;
+        }
+        const int FIELD_X = ROW_WIDGET->mapFromGlobal(FIELD_GLOBAL).x();
+        const int LABEL_WIDTH = FIELD_X - ROW_LAYOUT->
+            contentsMargins().left() - ROW_LAYOUT->spacing();
+        if (LABEL_WIDTH <= 0) {
+            continue;
+        }
+        HINT_LABEL->setFixedWidth(LABEL_WIDTH);
+        ROW_LAYOUT->setStretch(0, 0);
+        ROW_LAYOUT->setStretch(1, 1);
+    }
+
+    FORM->activate();
 }
 
 /**

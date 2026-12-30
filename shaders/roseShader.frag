@@ -3,6 +3,7 @@
 
 layout(location = 0) in vec3 vertexColor;
 layout(location = 1) in vec2 dotCoord;
+layout(location = 2) in float vertexOpacity;
 
 layout(location = 0) out vec4 outColor;
 
@@ -30,7 +31,7 @@ void main() {
         distance
     );
 
-    alpha *= pc.animationOpacity;
+    alpha *= vertexOpacity;
 
     outColor = vec4(vertexColor, alpha);
 }

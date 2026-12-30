@@ -549,13 +549,6 @@ const QStringList DISPLAY_PIN_ON_HOVER_SET = {
     "Показать PIN при наведении на окно"
 };
 
-const QStringList TRANSLATION_SET_59 = { "Allow Desktop Overhang",
-    "Desktop-Überhang zulassen", "Permitir exceso de escritorio",
-    "Autoriser le surplomb du bureau", "Consenti la sporgenza del desktop",
-    "デスクトップのオーバーハングを許可する", "Bureaubladoverhang toestaan",
-    "Permitir projeção da área de trabalho", "Разрешить выступ рабочего стола"
-};
-
 const QStringList SHOW_SETTINGS_HINTS = {
     "Show Settings Hints",
     "Einstellungen Hinweise anzeigen",
@@ -974,18 +967,6 @@ const QStringList PREFERRED_DESKTOP_HINT = {
     "Включите виджет на всех рабочих столах или на одном предпочтительном рабочем столе."
 };
 
-const QStringList DESKTOP_OVERHANG_HINT = {
-    "Enable the widget to extend beyond the right or bottom edges of the desktop.",
-    "Aktivieren Sie, dass das Widget über den rechten oder unteren Rand des Desktops hinausragt.",
-    "Habilite el widget para que se extienda más allá de los bordes derecho o inferior del escritorio.",
-    "Permet au widget de s'étendre au-delà des bords droit ou inférieur du bureau.",
-    "Consenti al widget di estendersi oltre il bordo destro o inferiore del desktop.",
-    "ウィジェットがデスクトップの右端または下端を超えて拡張できるようにします。",
-    "Zorg ervoor dat de widget voorbij de rechter- of onderrand van het bureaublad reikt.",
-    "Habilite o widget para se estender além das bordas direita ou inferior da área de trabalho.",
-    "Включите виджет, чтобы он выходил за пределы правого или нижнего края рабочего стола."
-};
-
 const QStringList AUTOHIDE_CONTROLS_HINT = {
     "Enable or disable automatic hide of the control buttons.",
     "Aktivieren oder deaktivieren Sie das automatische Ausblenden der Steuerschaltflächen.",
@@ -1102,7 +1083,7 @@ const vector<QStringList> ALL_TRANSLATIONS = {
     TRANSLATION_SET_47, TRANSLATION_SET_48, TRANSLATION_SET_49,
     TRANSLATION_SET_50, TRANSLATION_SET_51, TRANSLATION_SET_52,
     TRANSLATION_SET_53, TRANSLATION_SET_54, TRANSLATION_SET_55,
-    TRANSLATION_SET_56, TRANSLATION_SET_57, TRANSLATION_SET_59,
+    TRANSLATION_SET_56, TRANSLATION_SET_57,
 
     APP_DESC_TRANSLATION_SET,
     CREDITS_SET,
@@ -1141,7 +1122,6 @@ const vector<QStringList> ALL_TRANSLATIONS = {
     APP_LANGUAGE_HINT,
     AUTOHIDE_CONTROLS_HINT,
     AUTOHIDE_DELAY_HINT,
-    DESKTOP_OVERHANG_HINT,
     ON_TOP_INSTEAD_HINT,
     PREFERRED_DESKTOP_HINT,
     SHOW_ICONS_ON_BUTTONS_HINT,

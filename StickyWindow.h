@@ -10,11 +10,14 @@ class StickyWindow {
     public:
         static inline constexpr QPoint INVALID_POINT {-1, -1};
 
-        static inline const long OBSERVABLE_EVENTS =
-            ConfigureNotify | StructureNotifyMask | PropertyChangeMask |
-            EnterWindowMask | LeaveWindowMask |
-            PointerMotionMask | ButtonPressMask | ButtonReleaseMask |
-            ExposureMask;
+        static inline const long OBSERVABLE_ROOT_WINDOW_EVENTS =
+            SubstructureNotifyMask | StructureNotifyMask |
+            PropertyChangeMask;
+
+        static inline const long OBSERVABLE_WINDOW_EVENTS =
+            StructureNotifyMask | PropertyChangeMask | EnterWindowMask |
+            LeaveWindowMask | PointerMotionMask | ButtonPressMask |
+            ButtonReleaseMask | ExposureMask;
 
         static inline constexpr chrono::milliseconds
             CURSOR_WATCHER_DELAY_MS{5};
@@ -95,6 +98,11 @@ class StickyWindow {
          * time widget is run.
          */
         void defineWindowOnFirstRun();
+
+        /**
+         * Normalize window geometry to the available screen size.
+         */
+        void normalizeWindowGeometry();
 
         /**
          * Set window type as Dock. Awesome WM uses
