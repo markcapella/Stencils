@@ -322,7 +322,7 @@ SettingsHelper::PROPERTIES = {
        .name = SettingsHelper::TRAIL_LENGTH,
       .hint = SettingsHelper::TRAIL_LENGTH_HINT,
       .valueType = SettingsHelper::SLIDER_VALUETYPE,
-      .initialValue = "2", .rangeMinimum = 0, .rangeMaximum = 4
+      .initialValue = "300", .rangeMinimum = 60, .rangeMaximum = 600
     },
 
     { .tabname = SettingsHelper::GENERAL_TABNAME,

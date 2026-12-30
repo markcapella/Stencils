@@ -727,66 +727,6 @@ const QStringList TRAIL_LENGTH_HINT = {
     "Выберите длину следа анимации от самой короткой до самой длинной."
 };
 
-const QStringList TRAIL_LENGTH_SHORTEST_HINT = {
-    "Shortest",
-    "Am kürzesten",
-    "más corto",
-    "Le plus court",
-    "Il più breve",
-    "最短",
-    "Kortste",
-    "Mais curto",
-    "Самый короткий"
-};
-
-const QStringList TRAIL_LENGTH_SHORT_HINT = {
-    "Short",
-    "Kurz",
-    "Corto",
-    "Court",
-    "Corto",
-    "短い",
-    "Kort",
-    "Curto",
-    "Короткий"
-};
-
-const QStringList TRAIL_LENGTH_MEDIUM_HINT = {
-    "Medium",
-    "Medium",
-    "Medio",
-    "Moyen",
-    "Medio",
-    "中くらい",
-    "Medium",
-    "Médio",
-    "Середина"
-};
-
-const QStringList TRAIL_LENGTH_LONG_HINT = {
-    "Long",
-    "Lang",
-    "Largo",
-    "Long",
-    "Lungo",
-    "長さ",
-    "Lang",
-    "Longo",
-    "Длинный"
-};
-
-const QStringList TRAIL_LENGTH_LONGEST_HINT = {
-    "Longest",
-    "Am längsten",
-    "más largo",
-    "Le plus long",
-    "Il più lungo",
-    "最長",
-    "Langste",
-    "Mais longo",
-    "Самый длинный"
-};
-
 const QStringList ENABLE_TRAIL_COLOR = {
     "Enable Trail Color",
     "Aktivieren Sie die Spurfarbe",
@@ -1031,16 +971,10 @@ const QStringList PIXELS_SET = {
 
 };
 
-const QStringList FLAKE_COUNT_HINTS_SET = {
-    "flakes", "Flocken", "copos", "flocons", "fiocchi",
-    "フレーク", "vlokken", "flocos", "хлопья"
-};
-
-
-const QStringList SNOW_FLAKES_TABNAME_SET = {
-    "Snow Flakes", "Schneeflocken", "Copos de nieve", "Flocons de neige",
-    "Fiocchi di neve", "雪の結晶", "Sneeuwvlokken", "Flocos de Neve",
-    "Снежные хлопья"
+const QStringList DOTS_SET = {
+    "dots",
+    "Punkte", "puntos", "points", "punti",
+    "点", "stippen", "pontos", "точки"
 };
 
 const QStringList GENERAL_TABNAME = {
@@ -1048,7 +982,6 @@ const QStringList GENERAL_TABNAME = {
     "Allgemein", "General", "Général", "Generale",
     "一般的な", "Algemeen", "Em geral", "Общий"
 };
-
 
 const QStringList BACKGROUND_TABNAME = {
     "Background",
@@ -1100,9 +1033,6 @@ const vector<QStringList> ALL_TRANSLATIONS = {
 
     DOT_SIZE, DOT_SIZE_HINT,
     TRAIL_LENGTH, TRAIL_LENGTH_HINT,
-    TRAIL_LENGTH_SHORTEST_HINT, TRAIL_LENGTH_SHORT_HINT,
-    TRAIL_LENGTH_MEDIUM_HINT, TRAIL_LENGTH_LONG_HINT,
-    TRAIL_LENGTH_LONGEST_HINT,
 
     ENABLE_TRAIL_COLOR, ENABLE_TRAIL_COLOR_HINT,
     TRAIL_COLOR, TRAIL_COLOR_HINT,
@@ -1113,7 +1043,7 @@ const vector<QStringList> ALL_TRANSLATIONS = {
     BACKGROUND_SIZE, BACKGROUND_SIZE_HINT,
 
     SECONDS_TRANSLATION_SET, SECOND_TRANSLATION_SET,
-    PIXEL_SET, PIXELS_SET,
+    PIXEL_SET, PIXELS_SET, DOTS_SET,
 
     /**
      * Settings hints.

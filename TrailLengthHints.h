@@ -9,9 +9,7 @@
 #pragma GCC diagnostic ignored "-Wunused-parameter"
 
 /**
- * Tooltip hints for sliders that represent 5 Rose trail lengths:
- *
- * { "Shortest", "Short", "Medium", "Long", "Longest" };
+ * Tooltip hints for sliders that represent Rose trail length.
  */
 struct TrailLengthHints : public QObject {
 
@@ -30,10 +28,8 @@ struct TrailLengthHints : public QObject {
             // crosses into the slider.
             if (e->type() == QEvent::Enter) {
                 if (!s->isSliderDown()) {
-                    const QStringList TRAIL_LENGTHS { "Shortest", "Short",
-                        "Medium", "Long", "Longest" };
-                    const QString TOOLTIP_TEXT =
-                        I18N(TRAIL_LENGTHS[s->value()]);
+                    const QString TOOLTIP_TEXT = QString::number(
+                        s->value()) + " " + I18N("dots");
                     QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT, s);
                 }
                 return false;
@@ -43,10 +39,8 @@ struct TrailLengthHints : public QObject {
             if (e->type() == QEvent::ToolTip ||
                 e->type() == QEvent::MouseMove) {
                 if (!s->isSliderDown()) {
-                    const QStringList TRAIL_LENGTHS { "Shortest", "Short",
-                        "Medium", "Long", "Longest" };
-                    const QString TOOLTIP_TEXT =
-                        I18N(TRAIL_LENGTHS[s->value()]);
+                    const QString TOOLTIP_TEXT = QString::number(
+                        s->value()) + " " + I18N("dots");
                     QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT, s);
                 }
             }

@@ -33,53 +33,9 @@ Canvas::initCanvas() {
     mRoseStep = ROSE_STEPS.at(mSettingsHelper->getIntSetting(
         SettingsHelper::ANIMATION_FLAVOR));
 
-    const int ROSE_TRAIL = mSettingsHelper->getIntSetting(
+    // Initialize configured trail length and buffer capacity.
+    mRoseTrailLength = mSettingsHelper->getIntSetting(
         SettingsHelper::TRAIL_LENGTH);
-
-    // Determine mRoseTrailLength.
-    switch (mRoseStep) {
-        case 1:
-            switch (ROSE_TRAIL) {
-                case 0: mRoseTrailLength = 240; break;
-                case 1: mRoseTrailLength = 480; break;
-                default: break;
-            }
-            break;
-        case 2:
-            switch (ROSE_TRAIL) {
-                case 0: mRoseTrailLength = 120; break;
-                case 1: mRoseTrailLength = 240; break;
-                default: break;
-            }
-            break;
-        case 4:
-            switch (ROSE_TRAIL) {
-                case 0: mRoseTrailLength = 60; break;
-                case 1: mRoseTrailLength = 120; break;
-                default: break;
-            }
-            break;
-        case 10:
-        case 15:
-        case 20:
-            switch (ROSE_TRAIL) {
-                case 0:
-                    mRoseTrailLength = mRoseStep == 10 ? 24 :
-                        mRoseStep == 15 ? 16 : 12;
-                    break;
-                case 1: mRoseTrailLength = 96; break;
-                default: break;
-            }
-            break;
-    }
-
-    // Set longer trail lengths.
-    if (ROSE_TRAIL >= 2) {
-        const QList<int> TRAIL_LENGTHS { 480, 720, 960 };
-        mRoseTrailLength = TRAIL_LENGTHS.at(ROSE_TRAIL - 2);
-    }
-
-    // Determine mRoseTrailCapacity;
     mRoseTrailCapacity = mRoseTrailLength * 3;
 
     try {

@@ -733,7 +733,7 @@ ConfigDialog::createConfigDialog() {
             }
 
             if (THIS_KEY == SettingsHelper::TRAIL_LENGTH) {
-                const int STEP_SIZE = 1;
+                const int STEP_SIZE = 10;
                 sliderEditWidget->setSingleStep(STEP_SIZE);
                 sliderEditWidget->setPageStep(STEP_SIZE);
                 sliderEditWidget->setTickInterval(STEP_SIZE);
@@ -741,9 +741,15 @@ ConfigDialog::createConfigDialog() {
                 sliderEditWidget->setStyle(QStyleFactory::create("Fusion"));
                 connect(sliderEditWidget, &QSlider::valueChanged,
                     this, [this, row, sliderEditWidget] (int value) {
-                    const QStringList TRAIL_LENGTHS { "Shortest", "Short",
-                        "Medium", "Long", "Longest" };
-                    const QString TOOLTIP_TEXT = I18N(TRAIL_LENGTHS[value]);
+                    const int SNAPPED_VALUE = ((value + STEP_SIZE / 2) /
+                        STEP_SIZE) * STEP_SIZE;
+                    if (value != SNAPPED_VALUE) {
+                        const QSignalBlocker BLOCKER(sliderEditWidget);
+                        sliderEditWidget->setValue(SNAPPED_VALUE);
+                        value = SNAPPED_VALUE;
+                    }
+                    const QString TOOLTIP_TEXT = QString::number(value) +
+                        " " + I18N("dots");
                     QToolTip::showText(QCursor::pos(), TOOLTIP_TEXT,
                         sliderEditWidget);
                     updateApplyButtonState();
