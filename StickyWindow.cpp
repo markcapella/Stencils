@@ -19,9 +19,6 @@ StickyWindow::StickyWindow() {
     // Create & set base x11 window.
     setX11Window(createX11Window());
 
-    // Create control buttons.
-    createAllWindowButtons();
-
     // Instantiate widget canvas.
     mCanvas = new Canvas(getX11Window());
 
@@ -42,16 +39,9 @@ StickyWindow::StickyWindow() {
  * StickyWindow destructor, cleanup Window object.
  */
 StickyWindow::~StickyWindow() {
-    lock_guard<recursive_mutex> lock(mButtonsMutLock);
 
     mCanvas->uninitCanvas();
     delete mCanvas;
-
-    const int BUTTONS_SIZE = mButtons.size();
-    for (int i = 0; i < BUTTONS_SIZE; i++) {
-        delete mButtons[i];
-    }
-    mButtons.clear();
 
     // Uninit all.
     if (mIsVisuallyTransparent) {
@@ -100,12 +90,10 @@ StickyWindow::draw() {
         const XRenderColor RUBBERBAND_COLOR = newRenderColor(
             BLACK_RCOLOR.red, BLACK_RCOLOR.green,
             BLACK_RCOLOR.blue, RUBBERBAND_OPACITY);
-
         const int RUBBERBAND_BACKGROUND_OPACITY = 128;
         const XRenderColor RUBBERBAND_BACKGROUND_COLOR = newRenderColor(
             RUBBERBAND_RCOLOR.red, RUBBERBAND_RCOLOR.green,
             RUBBERBAND_RCOLOR.blue, RUBBERBAND_BACKGROUND_OPACITY);
-
         XRenderFillRectangle(mDisplay, PictOpSrc, renderPic,
             &RUBBERBAND_COLOR, 0, 0, mSettingsHelper->
             getWindowWidth(), mSettingsHelper->getWindowHeight());
@@ -113,7 +101,7 @@ StickyWindow::draw() {
             &RUBBERBAND_BACKGROUND_COLOR, 1, 1, mSettingsHelper->
             getWindowWidth() - 2, mSettingsHelper->getWindowHeight() - 2);
         XRenderFreePicture(mDisplay, renderPic);
-            XFlush(mDisplay);
+        XFlush(mDisplay);
         return;
     }
 
@@ -124,7 +112,6 @@ StickyWindow::draw() {
     }
 
     // Draw window layer buttons on canvas.
-    drawAllWindowButtons();
     XFlush(mDisplay);
 }
 
@@ -192,8 +179,10 @@ StickyWindow::resize(const int xPos, const int yPos,
  */
 bool
 StickyWindow::run() {
-    while (true) {
 
+    updateButtonInputRegion();
+
+    while (true) {
         // Fast quit on init error.
         if (mCanvasInitError) {
             return false;
@@ -482,6 +471,32 @@ StickyWindow::setWindowStickPosition(const Window window) {
 }
 
 /**
+ * Update X11 input region for control buttons.
+ */
+void
+StickyWindow::updateButtonInputRegion() {
+    vector<XRectangle> rects;
+
+    const int BUTTONS_COUNT = mCanvas->getButtonCount();
+    for (int i = 0; i < BUTTONS_COUNT; i++) {
+        Button* button = mCanvas->getButton(i);
+
+        const XRectangle INPUT_REGION {
+            .x = (short) button->getX(),
+            .y = (short) button->getY(),
+            .width = (unsigned short) button->getWidth(),
+            .height = (unsigned short) button->getHeight()
+        };
+        rects.push_back(INPUT_REGION);
+    }
+
+    XShapeCombineRectangles(mDisplay, mX11Window, ShapeInput,
+        0, 0, rects.data(), rects.size(), ShapeSet, Unsorted);
+
+    XFlush(mDisplay);
+}
+
+/**
  * Callback method for Autohide controls timer.
  */
 void
@@ -498,101 +513,19 @@ StickyWindow::setConfigModeOff() {
 }
 
 /**
- * This method defines the Control buttons.
- */
-void
-StickyWindow::createAllWindowButtons() {
-    lock_guard<recursive_mutex> lock(mButtonsMutLock);
-
-    mPinButton = new PinButton(mSettingsHelper->
-        getWindowWidth() - 2 * Button::BUTTON_WIDTH, 0);
-
-    mQuitButton = new QuitButton(mSettingsHelper->
-        getWindowWidth() - Button::BUTTON_WIDTH, 0);
-
-    mConfigButton = new ConfigButton(0, mSettingsHelper->
-        getWindowHeight() - Button::BUTTON_HEIGHT);
-
-    mMoveButton = new MoveButton(0, 0);
-
-    mSizeButton = new SizeButton(mSettingsHelper->
-        getWindowWidth() - Button::BUTTON_WIDTH, mSettingsHelper->
-        getWindowHeight() - Button::BUTTON_HEIGHT);
-
-    // Pin Button First.
-    mButtons.push_back(mPinButton);
-
-    // All others.
-    mButtons.push_back(mQuitButton);
-    mButtons.push_back(mConfigButton);
-    mButtons.push_back(mMoveButton);
-    mButtons.push_back(mSizeButton);
-}
-
-/**
- * This method updates the defined Control buttons.
- */
-void
-StickyWindow::updateAllWindowButtons() {
-    mPinButton->setX(mSettingsHelper->
-        getWindowWidth() - 2 * Button::BUTTON_WIDTH);
-    mPinButton->setY(0);
-
-    mQuitButton->setX(mSettingsHelper->
-        getWindowWidth() - Button::BUTTON_WIDTH);
-    mQuitButton->setY(0);
-
-    mConfigButton->setX(0);
-    mConfigButton->setY(mSettingsHelper->getWindowHeight() -
-        Button::BUTTON_HEIGHT);
-
-    mMoveButton->setX(0);
-    mMoveButton->setY(0);
-
-    mSizeButton->setX(mSettingsHelper-> getWindowWidth() -
-        Button::BUTTON_WIDTH);
-    mSizeButton->setY(mSettingsHelper->getWindowHeight() -
-        Button::BUTTON_HEIGHT);
-}
-
-/**
- * Draw all visible buttons & set underlying input shapes.
- */
-void
-StickyWindow::drawAllWindowButtons() {
-    lock_guard<recursive_mutex> lock(mButtonsMutLock);
-
-    vector<XRectangle> rects;
-    for (Button* button : mButtons) {
-        const XRectangle INPUT_REGION { .x = (short) button->getX(),
-            .y = (short) button->getY(), .width = (unsigned short)
-            button->getWidth(), .height = (unsigned short)
-            button->getHeight()
-        };
-        rects.push_back(INPUT_REGION);
-
-        if (button->isVisible()) {
-            button->draw(getX11Window());
-        }
-    }
-    XShapeCombineRectangles(mDisplay, mX11Window, ShapeInput,
-        0, 0, rects.data(), rects.size(), ShapeSet, Unsorted);
-
-    XFlush(mDisplay);
-}
-
-/**
  * Set visibility state of the four corner control buttons on
  * or off based on ConfigMode and update auto hide timer.
  */
 void
 StickyWindow::updateAutoHideControlsTimer() {
-    lock_guard<recursive_mutex> lock(mButtonsMutLock);
+
+    const bool CONFIG_MODE = mSettingsHelper->getConfigMode();
 
     // Pin button = 0, controls start @ 1;
-    const bool CONFIG_MODE = mSettingsHelper->getConfigMode();
-    for (int i = 0; i < mButtons.size(); i++) {
-        mButtons[i]->setVisible(CONFIG_MODE);
+    const int BUTTONS_COUNT = mCanvas->getButtonCount();
+    for (int i = 0; i < BUTTONS_COUNT; i++) {
+        Button* button = mCanvas->getButton(i);
+        button->setVisible(CONFIG_MODE);
     }
     draw();
 
@@ -616,16 +549,17 @@ StickyWindow::updateAutoHideControlsTimer() {
  */
 QPoint
 StickyWindow::pressHoveredButton(const QPoint position) {
-    lock_guard<recursive_mutex> lock(mButtonsMutLock);
 
-    const int BUTTONS_COUNT = mButtons.size();
+    const int BUTTONS_COUNT = mCanvas->getButtonCount();
     for (int i = 0; i < BUTTONS_COUNT; i++) {
-        if (mButtons[i]->getQRect().contains(position)) {
-            mButtons[i]->setPressed(true);
-            return QPoint(mButtons[i]->getX(),
-                mButtons[i]->getY());
+        Button* button = mCanvas->getButton(i);
+
+        if (button->getQRect().contains(position)) {
+            button->setPressed(true);
+            return QPoint(button->getX(), button->getY());
         }
     }
+
     return INVALID_POINT;
 }
 
@@ -634,12 +568,13 @@ StickyWindow::pressHoveredButton(const QPoint position) {
  */
 bool
 StickyWindow::isPressedButtonDraggable() {
-    lock_guard<recursive_mutex> lock(mButtonsMutLock);
 
-    const int BUTTONS_COUNT = mButtons.size();
+    const int BUTTONS_COUNT = mCanvas->getButtonCount();
     for (int i = 0; i < BUTTONS_COUNT; i++) {
-        if (mButtons[i]->isPressed()) {
-            return mButtons[i]->isDraggable();
+        Button* button = mCanvas->getButton(i);
+
+        if (button->isPressed()) {
+            return button->isDraggable();
         }
     }
 
@@ -651,12 +586,13 @@ StickyWindow::isPressedButtonDraggable() {
  */
 bool
 StickyWindow::isPressedButtonSizable() {
-    lock_guard<recursive_mutex> lock(mButtonsMutLock);
 
-    const int BUTTONS_COUNT = mButtons.size();
+    const int BUTTONS_COUNT = mCanvas->getButtonCount();
     for (int i = 0; i < BUTTONS_COUNT; i++) {
-        if (mButtons[i]->isPressed()) {
-            return mButtons[i]->isSizeable();
+        Button* button = mCanvas->getButton(i);
+
+        if (button->isPressed()) {
+            return button->isSizeable();
         }
     }
 
@@ -668,17 +604,18 @@ StickyWindow::isPressedButtonSizable() {
  */
 void
 StickyWindow::clickPressedHoveredButton(const QPoint position) {
-    lock_guard<recursive_mutex> lock(mButtonsMutLock);
 
-    const int BUTTONS_COUNT = mButtons.size();
+    const int BUTTONS_COUNT = mCanvas->getButtonCount();
     for (int i = 0; i < BUTTONS_COUNT; i++) {
-        if (mButtons[i]->getQRect().contains(position)) {
-            if (mButtons[i]->isPressed()) {
+        Button* button = mCanvas->getButton(i);
+
+        if (button->getQRect().contains(position)) {
+            if (button->isPressed()) {
                 if (i == 0) {
                     clickPressedPinButton();
                     return;
                 }
-                mButtons[i]->click(mX11Window);
+                button->click(mX11Window);
                 return;
             }
         }
@@ -703,11 +640,12 @@ StickyWindow::clickPressedPinButton() {
  */
 void
 StickyWindow::unPressAllWindowButtons() {
-    lock_guard<recursive_mutex> lock(mButtonsMutLock);
 
-    const int BUTTONS_COUNT = mButtons.size();
+    const int BUTTONS_COUNT = mCanvas->getButtonCount();
     for (int i = 0; i < BUTTONS_COUNT; i++) {
-        mButtons[i]->setPressed(false);
+        Button* button = mCanvas->getButton(i);
+
+        button->setPressed(false);
     }
 }
 
@@ -846,7 +784,8 @@ StickyWindow::handleX11EventQueue() {
 
                 // Set visibility of hovered control button
                 // during mouse movement in window.
-                setHoveredButtonVisible(event);
+                setHoveredButtonVisible(QPoint(event.xmotion.x,
+                    event.xmotion.y));
                 break;
             }
 
@@ -915,7 +854,8 @@ StickyWindow::handleX11EventQueue() {
                     if (mUnClickedWindowSize != mClickedWindowSize) {
                         mCanvas->uninitCanvas();
                         eraseWindow();
-                        updateAllWindowButtons();
+                        mCanvas->updateAllWindowButtons();
+                        updateButtonInputRegion();
                         defineWindowCanvasPosition();
                         defineWindowCanvasSize();
                     }
@@ -923,6 +863,7 @@ StickyWindow::handleX11EventQueue() {
                 }
 
                 unPressAllWindowButtons();
+                setHoveredButtonVisible(mUnClickedWindowPosition);
 
                 mIsMouseClicked = false;
                 mPreviousDragPosition = INVALID_POINT;
@@ -932,7 +873,8 @@ StickyWindow::handleX11EventQueue() {
             // Set visibility of hovered control button
             // when first hovered in window.
             case EnterNotify: {
-                setHoveredButtonVisible(event);
+                setHoveredButtonVisible(QPoint(event.xcrossing.x,
+                    event.xcrossing.y));
                 break;
             }
 
@@ -993,12 +935,13 @@ StickyWindow::rangeCheckPreferredDesktopSetting() {
  */
 void
 StickyWindow::updateActiveConfigDialog() {
-    lock_guard<recursive_mutex> lock(mButtonsMutLock);
 
-    const int BUTTONS_COUNT = mButtons.size();
+    const int BUTTONS_COUNT = mCanvas->getButtonCount();
     for (int i = 0; i < BUTTONS_COUNT; i++) {
-        if (mButtons[i]->hasDialog()) {
-            mButtons[i]->updateDialog();
+        Button* button = mCanvas->getButton(i);
+
+        if (button->hasDialog()) {
+            button->updateDialog();
             return;
         }
     }
@@ -1160,7 +1103,8 @@ StickyWindow::resizeWindowToPoint(const QPoint position) {
         NEW_WINDOW_DIMENSIONS.height());
 
     // Resize canvas.
-    updateAllWindowButtons();
+    mCanvas->updateAllWindowButtons();
+    updateButtonInputRegion();
     defineWindowCanvasPosition();
     defineWindowCanvasSize();
 
@@ -1238,16 +1182,16 @@ StickyWindow::maybeAdjustWindowOverhang() {
  * hovered in window, or during mouse movement in window.
  */
 void
-StickyWindow::setHoveredButtonVisible(const XEvent event) {
-    lock_guard<recursive_mutex> lock(mButtonsMutLock);
-
-    const QPoint CURSOR_POSITION = QPoint(event.xcrossing.x,
-        event.xcrossing.y);
+StickyWindow::setHoveredButtonVisible(const QPoint position) {
     const bool CONFIG_MODE = mSettingsHelper->getConfigMode();
 
     bool redrawRequired = false;
-    for (Button* button : mButtons) {
-        if (button->getQRect().contains(CURSOR_POSITION)) {
+
+    const int BUTTONS_COUNT = mCanvas->getButtonCount();
+    for (int i = 0; i < BUTTONS_COUNT; i++) {
+        Button* button = mCanvas->getButton(i);
+
+        if (button->getQRect().contains(position)) {
             if (!button->isVisible()) {
                 button->setVisible(true);
                 redrawRequired = true;
@@ -1271,12 +1215,15 @@ StickyWindow::setHoveredButtonVisible(const XEvent event) {
  */
 void
 StickyWindow::unsetHoveredButtonVisibility() {
-    lock_guard<recursive_mutex> lock(mButtonsMutLock);
 
     const bool CONFIG_MODE = mSettingsHelper->getConfigMode();
 
     bool redrawRequired = false;
-    for (Button* button : mButtons) {
+
+    const int BUTTONS_COUNT = mCanvas->getButtonCount();
+    for (int i = 0; i < BUTTONS_COUNT; i++) {
+        Button* button = mCanvas->getButton(i);
+
         if (button->isVisible() != CONFIG_MODE) {
             button->setVisible(CONFIG_MODE);
             redrawRequired = true;

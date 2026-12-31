@@ -5,8 +5,9 @@
  * Canvas constructor.
  */
 Canvas::Canvas(Window window) {
-
     mWindow = window;
+
+    createAllWindowButtons();
 }
 
 /**
@@ -339,6 +340,12 @@ Canvas::initCanvas() {
             return false;
         }
 
+        // Buttons Pipeline.
+        if (!createButtonPipeline()) {
+            uninitCanvas();
+            return false;
+        }
+
         // Command Pool.
         VkCommandPoolCreateInfo commandPoolInfo{};
         commandPoolInfo.sType =
@@ -411,6 +418,44 @@ Canvas::initCanvas() {
         cout << "Vulkan initialization exception: " << e.what() << endl;
         uninitCanvas();
         return false;
+    }
+}
+
+/**
+ * Draw Canvas control buttons.
+ */
+void
+Canvas::drawButtons() {
+    vkCmdBindPipeline(mCommandBuffer,
+        VK_PIPELINE_BIND_POINT_GRAPHICS, mButtonPipeline);
+
+    const int BUTTONS_COUNT = mButtons.size();
+    const int CONFIG_MODE = mSettingsHelper->getConfigMode() ? 1 : 0;
+
+    for (int i = 0; i < BUTTONS_COUNT; i++) {
+        Button* button = mButtons[i];
+
+        if (!button->isVisible()) {
+            continue;
+        }
+
+        const ButtonPushConstants PUSH_CONSTANTS {
+            static_cast<float>(mCanvasWidth),
+            static_cast<float>(mCanvasHeight),
+            static_cast<float>(button->getX()),
+            static_cast<float>(button->getY()),
+            static_cast<float>(button->getWidth()),
+            static_cast<float>(button->getHeight()),
+            i,
+            button->isPressed() ? 1 : 0,
+            CONFIG_MODE
+        };
+
+        vkCmdPushConstants(mCommandBuffer, mButtonPipelineLayout,
+            VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
+            0, sizeof(ButtonPushConstants), &PUSH_CONSTANTS);
+
+        vkCmdDraw(mCommandBuffer, 6, 1, 0, 0);
     }
 }
 
@@ -636,6 +681,11 @@ Canvas::drawCanvas() {
         vkCmdDraw(mCommandBuffer, 6, TRAIL_COUNT, 0, 0);
     }
 
+    // Control Buttons.
+    if (IS_DESKTOP_VISIBLE) {
+        drawButtons();
+    }
+
     vkCmdEndRendering(mCommandBuffer);
 
     barrier.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -820,20 +870,38 @@ Canvas::uninitCanvas() {
             vkDestroyPipeline(mDevice, mGlowPipeline, nullptr);
             mGlowPipeline = VK_NULL_HANDLE;
         }
-
         if (mGlowPipelineLayout != VK_NULL_HANDLE) {
             vkDestroyPipelineLayout(mDevice, mGlowPipelineLayout, nullptr);
             mGlowPipelineLayout = VK_NULL_HANDLE;
         }
-
         if (mGlowVertShaderModule != VK_NULL_HANDLE) {
             vkDestroyShaderModule(mDevice, mGlowVertShaderModule, nullptr);
             mGlowVertShaderModule = VK_NULL_HANDLE;
         }
-
         if (mGlowFragShaderModule != VK_NULL_HANDLE) {
             vkDestroyShaderModule(mDevice, mGlowFragShaderModule, nullptr);
             mGlowFragShaderModule = VK_NULL_HANDLE;
+        }
+
+        // Button Pipeline.
+        if (mButtonPipeline != VK_NULL_HANDLE) {
+            vkDestroyPipeline(mDevice, mButtonPipeline, nullptr);
+            mButtonPipeline = VK_NULL_HANDLE;
+        }
+        if (mButtonPipelineLayout != VK_NULL_HANDLE) {
+            vkDestroyPipelineLayout(mDevice, mButtonPipelineLayout,
+                nullptr);
+            mButtonPipelineLayout = VK_NULL_HANDLE;
+        }
+        if (mButtonVertShaderModule != VK_NULL_HANDLE) {
+            vkDestroyShaderModule(mDevice, mButtonVertShaderModule,
+                nullptr);
+            mButtonVertShaderModule = VK_NULL_HANDLE;
+        }
+        if (mButtonFragShaderModule != VK_NULL_HANDLE) {
+            vkDestroyShaderModule(mDevice, mButtonFragShaderModule,
+                nullptr);
+            mButtonFragShaderModule = VK_NULL_HANDLE;
         }
 
         // Logical Device.
@@ -854,6 +922,79 @@ Canvas::uninitCanvas() {
     }
 
     mInitialized = false;
+}
+
+/**
+ *
+ */
+int
+Canvas::getButtonCount() const {
+    return mButtons.size();
+}
+
+/**
+ *
+ */
+Button*
+Canvas::getButton(const int index) const {
+    return mButtons[index];
+}
+
+/**
+ * This method defines the Control buttons.
+ */
+void
+Canvas::createAllWindowButtons() {
+
+    mPinButton = new PinButton(mSettingsHelper->getWindowWidth() - 2 *
+        Button::BUTTON_WIDTH, 0);
+
+    mQuitButton = new QuitButton(mSettingsHelper->getWindowWidth() -
+        Button::BUTTON_WIDTH, 0);
+
+    mConfigButton = new ConfigButton(0, mSettingsHelper->
+        getWindowHeight() - Button::BUTTON_HEIGHT);
+
+    mMoveButton = new MoveButton(0, 0);
+
+    mSizeButton = new SizeButton(mSettingsHelper->
+        getWindowWidth() - Button::BUTTON_WIDTH, mSettingsHelper->
+        getWindowHeight() - Button::BUTTON_HEIGHT);
+
+    // Pin Button First.
+    mButtons.push_back(mPinButton);
+
+    // All others.
+    mButtons.push_back(mQuitButton);
+    mButtons.push_back(mConfigButton);
+    mButtons.push_back(mMoveButton);
+    mButtons.push_back(mSizeButton);
+}
+
+/**
+ * This method updates the defined Control buttons.
+ */
+void
+Canvas::updateAllWindowButtons() {
+    mPinButton->setX(mSettingsHelper->
+        getWindowWidth() - 2 * Button::BUTTON_WIDTH);
+    mPinButton->setY(0);
+
+    mQuitButton->setX(mSettingsHelper->
+        getWindowWidth() - Button::BUTTON_WIDTH);
+    mQuitButton->setY(0);
+
+    mConfigButton->setX(0);
+    mConfigButton->setY(mSettingsHelper->getWindowHeight() -
+        Button::BUTTON_HEIGHT);
+
+    mMoveButton->setX(0);
+    mMoveButton->setY(0);
+
+    mSizeButton->setX(mSettingsHelper-> getWindowWidth() -
+        Button::BUTTON_WIDTH);
+    mSizeButton->setY(mSettingsHelper->getWindowHeight() -
+        Button::BUTTON_HEIGHT);
 }
 
 /**
@@ -1247,6 +1388,159 @@ Canvas::createGlowPipeline() {
     if (vkCreateGraphicsPipelines(mDevice, VK_NULL_HANDLE, 1,
         &pipelineInfo, nullptr, &mGlowPipeline) != VK_SUCCESS) {
         cout << "Failed to create glow graphics pipeline." << endl;
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * Create method for Vulkan button pipeline.
+ */
+bool
+Canvas::createButtonPipeline() {
+
+    // Pipeline Layout.
+    VkPushConstantRange pushConstantRange{};
+    pushConstantRange.stageFlags =
+        VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+    pushConstantRange.offset = 0;
+    pushConstantRange.size = sizeof(ButtonPushConstants);
+
+    VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
+    pipelineLayoutInfo.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    pipelineLayoutInfo.pushConstantRangeCount = 1;
+    pipelineLayoutInfo.pPushConstantRanges = &pushConstantRange;
+
+    if (vkCreatePipelineLayout(mDevice, &pipelineLayoutInfo, nullptr,
+        &mButtonPipelineLayout) != VK_SUCCESS) {
+        cout << "Failed to create button pipeline layout." << endl;
+        return false;
+    }
+
+    // Shader Modules.
+    mButtonVertShaderModule = getShaderModule(
+        getShaderFile("buttons.vert.spv"));
+
+    mButtonFragShaderModule = getShaderModule(
+        getShaderFile("buttons.frag.spv"));
+
+    if (mButtonVertShaderModule == VK_NULL_HANDLE ||
+        mButtonFragShaderModule == VK_NULL_HANDLE) {
+        cout << "Failed to create button shader modules." << endl;
+        return false;
+    }
+
+    // Shader Stages.
+    VkPipelineShaderStageCreateInfo shaderStages[2]{};
+
+    shaderStages[0].sType =
+        VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    shaderStages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
+    shaderStages[0].module = mButtonVertShaderModule;
+    shaderStages[0].pName = "main";
+
+    shaderStages[1].sType =
+        VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    shaderStages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    shaderStages[1].module = mButtonFragShaderModule;
+    shaderStages[1].pName = "main";
+
+    // Vertex Input.
+    VkPipelineVertexInputStateCreateInfo vertexInput{};
+    vertexInput.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
+
+    // Input Assembly.
+    VkPipelineInputAssemblyStateCreateInfo inputAssembly{};
+    inputAssembly.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
+    inputAssembly.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+
+    // Viewport.
+    VkPipelineViewportStateCreateInfo viewportState{};
+    viewportState.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
+    viewportState.viewportCount = 1;
+    viewportState.scissorCount = 1;
+
+    // Dynamic State.
+    VkDynamicState dynamicStates[] = {
+        VK_DYNAMIC_STATE_VIEWPORT,
+        VK_DYNAMIC_STATE_SCISSOR
+    };
+
+    VkPipelineDynamicStateCreateInfo dynamicState{};
+    dynamicState.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
+    dynamicState.dynamicStateCount = 2;
+    dynamicState.pDynamicStates = dynamicStates;
+
+    // Rasterization.
+    VkPipelineRasterizationStateCreateInfo rasterizer{};
+    rasterizer.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+    rasterizer.polygonMode = VK_POLYGON_MODE_FILL;
+    rasterizer.cullMode = VK_CULL_MODE_NONE;
+    rasterizer.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    rasterizer.lineWidth = 1.0f;
+
+    // Multisampling.
+    VkPipelineMultisampleStateCreateInfo multisampling{};
+    multisampling.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
+    multisampling.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+
+    // Color Blending.
+    VkPipelineColorBlendAttachmentState colorBlendAttachment{};
+    colorBlendAttachment.blendEnable = true;
+    colorBlendAttachment.srcColorBlendFactor =
+        VK_BLEND_FACTOR_SRC_ALPHA;
+    colorBlendAttachment.dstColorBlendFactor =
+        VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    colorBlendAttachment.colorBlendOp = VK_BLEND_OP_ADD;
+    colorBlendAttachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    colorBlendAttachment.dstAlphaBlendFactor =
+        VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    colorBlendAttachment.alphaBlendOp = VK_BLEND_OP_ADD;
+    colorBlendAttachment.colorWriteMask =
+        VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+        VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+
+    VkPipelineColorBlendStateCreateInfo colorBlending{};
+    colorBlending.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+    colorBlending.attachmentCount = 1;
+    colorBlending.pAttachments = &colorBlendAttachment;
+
+    // Dynamic Rendering.
+    VkPipelineRenderingCreateInfo pipelineRendering{};
+    pipelineRendering.sType =
+        VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+    pipelineRendering.colorAttachmentCount = 1;
+    VkFormat colorFormat = VK_FORMAT_B8G8R8A8_UNORM;
+    pipelineRendering.pColorAttachmentFormats = &colorFormat;
+
+    // Graphics Pipeline.
+    VkGraphicsPipelineCreateInfo pipelineInfo{};
+    pipelineInfo.sType =
+        VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+    pipelineInfo.pNext = &pipelineRendering;
+    pipelineInfo.stageCount = 2;
+    pipelineInfo.pStages = shaderStages;
+    pipelineInfo.pVertexInputState = &vertexInput;
+    pipelineInfo.pInputAssemblyState = &inputAssembly;
+    pipelineInfo.pViewportState = &viewportState;
+    pipelineInfo.pRasterizationState = &rasterizer;
+    pipelineInfo.pMultisampleState = &multisampling;
+    pipelineInfo.pColorBlendState = &colorBlending;
+    pipelineInfo.pDynamicState = &dynamicState;
+    pipelineInfo.layout = mButtonPipelineLayout;
+
+    if (vkCreateGraphicsPipelines(mDevice, VK_NULL_HANDLE, 1,
+        &pipelineInfo, nullptr, &mButtonPipeline) != VK_SUCCESS) {
+        cout << "Failed to create button graphics pipeline." << endl;
         return false;
     }
 

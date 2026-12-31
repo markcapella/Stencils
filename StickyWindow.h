@@ -117,30 +117,20 @@ class StickyWindow {
         void setWindowStickPosition(const Window window);
 
         /**
+         * Set visibility state of the four corner control buttons on
+         * or off based on ConfigMode and update auto hide timer.
+         */
+        void updateAutoHideControlsTimer();
+
+        /**
          * Callback method for Autohide controls timer.
          */
         void setConfigModeOff();
 
         /**
-         * This method defines the Control buttons.
+         * Update X11 input region for control buttons.
          */
-        void createAllWindowButtons();
-
-        /**
-         * This method updates the defined Control buttons.
-         */
-        void updateAllWindowButtons();
-
-        /**
-         * Draw all visible buttons.
-         */
-        void drawAllWindowButtons();
-
-        /**
-         * Set visibility state of the four corner control buttons on
-         * or off based on ConfigMode and update auto hide timer.
-         */
-        void updateAutoHideControlsTimer();
+        void updateButtonInputRegion();
 
         /**
          * Press hovered button, & return it's position.
@@ -242,7 +232,7 @@ class StickyWindow {
          * Set visibility of hovered control button when first
          * hovered in window, or during mouse movement in window.
          */
-        void setHoveredButtonVisible(const XEvent event);
+        void setHoveredButtonVisible(const QPoint position);
 
         /**
          * Reset control button visibility when no longer
@@ -261,15 +251,7 @@ class StickyWindow {
         XVisualInfo mVisualInfoStruct { };
         Colormap mColorMap { };
 
-        vector<Button*> mButtons;
-        mutable recursive_mutex mButtonsMutLock;
         unique_ptr<QTimer> mAutoHideControlsTimer{nullptr};
-
-        PinButton* mPinButton = nullptr;
-        QuitButton* mQuitButton = nullptr;
-        ConfigButton* mConfigButton = nullptr;
-        MoveButton* mMoveButton = nullptr;
-        SizeButton* mSizeButton = nullptr;
 
         // ConfigureNotify->resize().
         Window mTranslateWindow = X11_NONE;

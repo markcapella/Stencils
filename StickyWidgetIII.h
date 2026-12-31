@@ -84,9 +84,6 @@ extern StickyWindow* mStickyWindow;
 
 extern Canvas* mCanvas;
 
-extern XImage* mPinInXImage;
-extern XImage* mPinOutXImage;
-
 extern Atom mCloseAppMessage;
 extern Atom mConfigUpdated;
 

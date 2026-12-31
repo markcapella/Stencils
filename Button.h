@@ -70,10 +70,6 @@ class Button {
             return outString.str();
         }
 
-        virtual void draw(const Window window) = 0;
-
-        virtual void erase(const Window window) = 0;
-
         virtual void click(const Window window) = 0;
 
         virtual void updateDialog() = 0;

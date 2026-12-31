@@ -6,7 +6,6 @@
 #include <random>
 #include <string>
 #include <vector>
-
 using namespace std;
 
 // X11 Headers.
@@ -15,6 +14,13 @@ using namespace std;
 // Vulkan Headers.
 #define VK_USE_PLATFORM_XLIB_KHR
 #include <vulkan/vulkan.h>
+
+class Button;
+class PinButton;
+class QuitButton;
+class ConfigButton;
+class MoveButton;
+class SizeButton;
 
 /**
  * Canvas class.
@@ -60,6 +66,20 @@ class Canvas {
             float color[4];
         };
 
+        /**
+         * Button PushConstants.
+         */
+        struct ButtonPushConstants {
+            float canvasWidth;
+            float canvasHeight;
+            float buttonX;
+            float buttonY;
+            float buttonWidth;
+            float buttonHeight;
+            int buttonType;
+            int buttonPressed;
+            int configMode;
+        };
 
         /**
          * Canvas constructor.
@@ -86,6 +106,18 @@ class Canvas {
          */
         void uninitCanvas();
 
+        int getButtonCount() const;
+
+        Button* getButton(const int index) const;
+
+    private:
+
+        void createAllWindowButtons();
+
+    public:
+
+        void updateAllWindowButtons();
+
     private:
 
         void initializeRose();
@@ -104,6 +136,16 @@ class Canvas {
          * Create method for Vulkan background glow pipeline.
          */
         bool createGlowPipeline();
+
+        /**
+         * Create method for Vulkan button pipeline.
+         */
+        bool createButtonPipeline();
+
+        /**
+         * Draw the Canvas buttons.
+         */
+        void drawButtons();
 
         /**
          * Create the swapchain.
@@ -136,6 +178,22 @@ class Canvas {
         unsigned mCanvasHeight{0};
 
         chrono::steady_clock::time_point mStartTime{chrono::steady_clock::now()};
+
+        // Control Buttons.
+        vector<Button*> mButtons;
+
+        PinButton* mPinButton = nullptr;
+        QuitButton* mQuitButton = nullptr;
+        ConfigButton* mConfigButton = nullptr;
+        MoveButton* mMoveButton = nullptr;
+        SizeButton* mSizeButton = nullptr;
+
+        // Button rendering.
+        VkPipelineLayout mButtonPipelineLayout{VK_NULL_HANDLE};
+        VkPipeline mButtonPipeline{VK_NULL_HANDLE};
+
+        VkShaderModule mButtonVertShaderModule{VK_NULL_HANDLE};
+        VkShaderModule mButtonFragShaderModule{VK_NULL_HANDLE};
 
         // Vulkan Canvas Core Objects.
         VkInstance       mInstance{VK_NULL_HANDLE};

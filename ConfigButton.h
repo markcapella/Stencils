@@ -11,10 +11,6 @@ class ConfigButton : public Button {
         ConfigButton(const double mXPos, const double mYPos) :
             Button(mXPos, mYPos) { setHasDialog(true); }
 
-        void draw(const Window window) override;
-
-        void erase(const Window window) override;
-
         void click(const Window window) override;
 
         void updateDialog() override;
