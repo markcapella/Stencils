@@ -1220,7 +1220,7 @@ ConfigDialog::acceptConfigDialog() {
     }
 
     // Signal X11 thread we're updated with a settings change that
-    // needs a canvas redraw. We use shorthand "Any changeds to
+    // needs a canvas redraw. We use shorthand "Any changes to
     // a setting in the PROPERTIES list before the LANGUAGE setting
     // appears in the Dialog will force a canvas redraw.
     bool canvasNeedsRedraw = false;

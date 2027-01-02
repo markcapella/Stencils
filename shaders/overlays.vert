@@ -3,7 +3,7 @@
 
 layout(location = 0) out vec2 FRAG_UV;
 
-layout(push_constant) uniform ButtonPushConstants {
+layout(push_constant) uniform OverlayPushConstants {
     float canvasWidth;
     float canvasHeight;
     float buttonX;

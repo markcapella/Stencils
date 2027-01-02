@@ -121,9 +121,9 @@ class SettingsHelper {
         static inline const QString SHOW_ICONS_ON_BUTTONS_HINT =
             "Enable or disable icon display in Dialog buttons.";
 
+
         // Settings property type.
-        enum SettingsPropertyType {
-            NONE_VALUETYPE, DIVIDER_VALUETYPE,
+        enum SettingsPropertyType { NONE_VALUETYPE, DIVIDER_VALUETYPE,
             BOOL_VALUETYPE, COLOR_VALUETYPE, SLIDER_VALUETYPE,
             COMBOBOX_VALUETYPE
         };
@@ -141,6 +141,7 @@ class SettingsHelper {
             int rangeMinimum = numeric_limits<int>::min();
             int rangeMaximum = numeric_limits<int>::max();
         };
+
 
         // App settings property configurables. Entries determine
         // order of appearance in Dialog.

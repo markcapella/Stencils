@@ -17,7 +17,9 @@ StickyWindow::StickyWindow() {
     }
 
     // Create & set base x11 window.
-    setX11Window(createX11Window());
+    if (createX11Window() == None) {
+        return;
+    }
 
     // Instantiate widget canvas.
     mCanvas = new Canvas(getX11Window());
@@ -40,8 +42,11 @@ StickyWindow::StickyWindow() {
  */
 StickyWindow::~StickyWindow() {
 
-    mCanvas->uninitCanvas();
-    delete mCanvas;
+    if (mCanvas) {
+        mCanvas->uninitCanvas();
+        delete mCanvas;
+        mCanvas = nullptr;
+    }
 
     // Uninit all.
     if (mIsVisuallyTransparent) {
@@ -77,31 +82,6 @@ StickyWindow::draw() {
     if (VISIBLE_DESKTOP != -1 && PREFERRED_DESKTOP != -1 &&
         (VISIBLE_DESKTOP != PREFERRED_DESKTOP)) {
         eraseWindow();
-        return;
-    }
-
-    // Draw rubberband instead of canvas while resizing.
-    if (mIsSizingWindow) {
-        const XRenderPictFormat* RENDER_FORMAT =
-            XRenderFindVisualFormat(mDisplay, mVisualInfoStruct.visual);
-        Picture renderPic = XRenderCreatePicture(mDisplay, mX11Window,
-            RENDER_FORMAT, 0, nullptr);
-        const int RUBBERBAND_OPACITY = 255;
-        const XRenderColor RUBBERBAND_COLOR = newRenderColor(
-            BLACK_RCOLOR.red, BLACK_RCOLOR.green,
-            BLACK_RCOLOR.blue, RUBBERBAND_OPACITY);
-        const int RUBBERBAND_BACKGROUND_OPACITY = 128;
-        const XRenderColor RUBBERBAND_BACKGROUND_COLOR = newRenderColor(
-            RUBBERBAND_RCOLOR.red, RUBBERBAND_RCOLOR.green,
-            RUBBERBAND_RCOLOR.blue, RUBBERBAND_BACKGROUND_OPACITY);
-        XRenderFillRectangle(mDisplay, PictOpSrc, renderPic,
-            &RUBBERBAND_COLOR, 0, 0, mSettingsHelper->
-            getWindowWidth(), mSettingsHelper->getWindowHeight());
-        XRenderFillRectangle(mDisplay, PictOpSrc, renderPic,
-            &RUBBERBAND_BACKGROUND_COLOR, 1, 1, mSettingsHelper->
-            getWindowWidth() - 2, mSettingsHelper->getWindowHeight() - 2);
-        XRenderFreePicture(mDisplay, renderPic);
-        XFlush(mDisplay);
         return;
     }
 
@@ -831,7 +811,7 @@ StickyWindow::handleX11EventQueue() {
                 );
                 break;
 
-            case ButtonRelease:
+            case ButtonRelease: {
                 // Release the cursor on exit.
                 XUngrabPointer(mDisplay, CurrentTime);
 
@@ -851,9 +831,8 @@ StickyWindow::handleX11EventQueue() {
                 }
                 if (mIsSizingWindow) {
                     mIsSizingWindow = false;
+                    mCanvas->setResizeRubberband(QRect());
                     if (mUnClickedWindowSize != mClickedWindowSize) {
-                        mCanvas->uninitCanvas();
-                        eraseWindow();
                         mCanvas->updateAllWindowButtons();
                         updateButtonInputRegion();
                         defineWindowCanvasPosition();
@@ -869,6 +848,7 @@ StickyWindow::handleX11EventQueue() {
                 mPreviousDragPosition = INVALID_POINT;
                 mWarpedDragPosition = INVALID_POINT;
                 break;
+            }
 
             // Set visibility of hovered control button
             // when first hovered in window.
@@ -1108,6 +1088,10 @@ StickyWindow::resizeWindowToPoint(const QPoint position) {
     defineWindowCanvasPosition();
     defineWindowCanvasSize();
 
+    // Update Vulkan rubberband overlay.
+    mCanvas->setResizeRubberband(QRect(0, 0, NEW_WINDOW_DIMENSIONS.width(),
+        NEW_WINDOW_DIMENSIONS.height()));
+
     // Re-draw all & done.
     draw();
 }
@@ -1126,54 +1110,55 @@ StickyWindow::maybeAdjustWindowOverhang() {
         mDisplay));
 
     // Determine window top-left corner.
-    QPoint* windowTopLeft = new QPoint(
+    QPoint windowTopLeft(
         mSettingsHelper->getWindowXPos(),
         mSettingsHelper->getWindowYPos());
 
     // Determine window bottom-right corner.
-    QPoint* windowBottomRight = new QPoint(
-        windowTopLeft->x() + mSettingsHelper->getWindowWidth() - 1,
-        windowTopLeft->y() + mSettingsHelper->getWindowHeight() - 1);
+    QPoint windowBottomRight(
+        windowTopLeft.x() + mSettingsHelper->getWindowWidth() - 1,
+        windowTopLeft.y() + mSettingsHelper->getWindowHeight() - 1);
 
     // Check for window overhang of desktop in left, top, &
     // right, bottom directions.
     bool doesWindowOverhang = false;
 
-    if (windowTopLeft->x() < 0) {
+    if (windowTopLeft.x() < 0) {
         doesWindowOverhang = true;
-        const double LEFT_OVERHANG = -windowTopLeft->x();
-        windowTopLeft->setX(windowTopLeft->x() + LEFT_OVERHANG);
-        windowBottomRight->setX(windowBottomRight->x() + LEFT_OVERHANG);
+        const double LEFT_OVERHANG = -windowTopLeft.x();
+        windowTopLeft.setX(windowTopLeft.x() + LEFT_OVERHANG);
+        windowBottomRight.setX(windowBottomRight.x() + LEFT_OVERHANG);
     }
-    if (windowTopLeft->y() < 0) {
+    if (windowTopLeft.y() < 0) {
         doesWindowOverhang = true;
-        const double TOP_OVERHANG = -windowTopLeft->y();
-        windowTopLeft->setY(windowTopLeft->y() + TOP_OVERHANG);
-        windowBottomRight->setY(windowBottomRight->y() + TOP_OVERHANG);
+        const double TOP_OVERHANG = -windowTopLeft.y();
+        windowTopLeft.setY(windowTopLeft.y() + TOP_OVERHANG);
+        windowBottomRight.setY(windowBottomRight.y() + TOP_OVERHANG);
     }
-    if (windowBottomRight->x() >= SCREEN_WIDTH) {
+    if (windowBottomRight.x() >= SCREEN_WIDTH) {
         doesWindowOverhang = true;
-        const double RIGHT_OVERHANG = windowBottomRight->x() -
+        const double RIGHT_OVERHANG = windowBottomRight.x() -
             SCREEN_WIDTH + 1;
-        windowTopLeft->setX(windowTopLeft->x() - RIGHT_OVERHANG);
-        windowBottomRight->setX(windowBottomRight->x() - RIGHT_OVERHANG);
+        windowTopLeft.setX(windowTopLeft.x() - RIGHT_OVERHANG);
+        windowBottomRight.setX(windowBottomRight.x() - RIGHT_OVERHANG);
     }
-    if (windowBottomRight->y() >= SCREEN_HEIGHT) {
+    if (windowBottomRight.y() >= SCREEN_HEIGHT) {
         doesWindowOverhang = true;
-        const double BOTTOM_OVERHANG = windowBottomRight->y() -
+        const double BOTTOM_OVERHANG = windowBottomRight.y() -
             SCREEN_HEIGHT + 1;
-        windowTopLeft->setY(windowTopLeft->y() - BOTTOM_OVERHANG);
-        windowBottomRight->setY(windowBottomRight->y() - BOTTOM_OVERHANG);
+        windowTopLeft.setY(windowTopLeft.y() - BOTTOM_OVERHANG);
+        windowBottomRight.setY(windowBottomRight.y() - BOTTOM_OVERHANG);
     }
 
     // If the window overhangs the desktop & it's not allowed, move to
     // the safest position where all is on screen. resizeWindowToPoint()
     // ensures the window is always smaller than screen / desktop size.
     if (doesWindowOverhang) {
-        mSettingsHelper->setWindowXPos(windowTopLeft->x());
-        mSettingsHelper->setWindowYPos(windowTopLeft->y());
-        XMoveWindow(mDisplay, mX11Window, mSettingsHelper->
-            getWindowXPos(), mSettingsHelper->getWindowYPos());
+        mSettingsHelper->setWindowXPos(windowTopLeft.x());
+        mSettingsHelper->setWindowYPos(windowTopLeft.y());
+        XMoveWindow(mDisplay, mX11Window,
+            mSettingsHelper->getWindowXPos(),
+            mSettingsHelper->getWindowYPos());
     }
 }
 

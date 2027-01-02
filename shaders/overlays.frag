@@ -4,7 +4,7 @@
 layout(location = 0) in vec2 FRAG_UV;
 layout(location = 0) out vec4 OUT_COLOR;
 
-layout(push_constant) uniform ButtonPushConstants {
+layout(push_constant) uniform OverlayPushConstants {
     float canvasWidth;
     float canvasHeight;
     float buttonX;
@@ -88,6 +88,16 @@ bool isPinPixel(const int x, const int y) {
 void main() {
     const int X = int(floor(FRAG_UV.x * PUSH.buttonWidth));
     const int Y = int(floor(FRAG_UV.y * PUSH.buttonHeight));
+
+    // Rubberband resize overlay.
+    if (PUSH.buttonType == 5) {
+        const bool BORDER = X == 0 || Y == 0 || X == int(
+            PUSH.buttonWidth) - 1 || Y == int(PUSH.buttonHeight) - 1;
+        const vec4 BLACK = vec4(0.0, 0.0, 0.0, 1.0);
+        const vec4 RUBBERBAND = vec4(0.8203125, 0.84375, 0.859375, 0.5);
+        OUT_COLOR = BORDER ? BLACK : RUBBERBAND;
+        return;
+    }
 
     // Pin has its own artwork and no surrounding blue frame.
     if (PUSH.buttonType == 0) {

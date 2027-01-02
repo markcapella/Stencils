@@ -19,11 +19,6 @@ class StickyWindow {
             LeaveWindowMask | PointerMotionMask | ButtonPressMask |
             ButtonReleaseMask | ExposureMask;
 
-        static inline constexpr chrono::milliseconds
-            CURSOR_WATCHER_DELAY_MS{5};
-        static inline constexpr chrono::milliseconds
-            CLICK_LEN_MS{25};
-
         // Constructor.
         StickyWindow();
         ~StickyWindow();
@@ -82,11 +77,6 @@ class StickyWindow {
          * Initialize Transparency & TrueColor 32.
          */
         bool initVisualTransparency();
-
-        /**
-         * This method sets StickyWindows internal x11 window.
-         */
-        void setX11Window(const Window window);
 
         /**
          * Create a new X11 window with appropriate decorations.

@@ -69,7 +69,7 @@ class Canvas {
         /**
          * Button PushConstants.
          */
-        struct ButtonPushConstants {
+        struct OverlayPushConstants {
             float canvasWidth;
             float canvasHeight;
             float buttonX;
@@ -106,30 +106,65 @@ class Canvas {
          */
         void uninitCanvas();
 
+        /**
+         * Return number of control buttons.
+         */
         int getButtonCount() const;
 
+        /**
+         * Return a control button.
+         */
         Button* getButton(const int index) const;
 
     private:
 
+        /**
+         * This method defines the Control buttons.
+         */
         void createAllWindowButtons();
 
     public:
 
+        /**
+         * This method updates the defined Control buttons.
+         */
         void updateAllWindowButtons();
+
+        /**
+         * Setter for resizing Rubberband size.
+         */
+        void setResizeRubberband(QRect rect);
 
     private:
 
+        /**
+         * Initialize Rose animation.
+         */
         void initializeRose();
 
+        /**
+         * Generate a random Rose B parameter.
+         */
         float randomRoseB();
 
+        /**
+         * Generate a random Rose C parameter.
+         */
         float randomRoseC();
 
+        /**
+         * Update Rose animation at 30 frames per second.
+         */
         void updateRose();
 
+        /**
+         * Generate one Rose animation frame.
+         */
         void updateRoseFrame();
 
+        /**
+         * Create the Rose vertex buffer.
+         */
         bool createRoseBuffer();
 
         /**
@@ -140,12 +175,17 @@ class Canvas {
         /**
          * Create method for Vulkan button pipeline.
          */
-        bool createButtonPipeline();
+        bool createOverlayPipeline();
 
         /**
          * Draw the Canvas buttons.
          */
-        void drawButtons();
+        void drawOverlays();
+
+        /**
+         * Draw rubberband outline while resizing the window.
+         */
+        void drawRubberband();
 
         /**
          * Create the swapchain.
@@ -153,9 +193,19 @@ class Canvas {
         bool createSwapchain();
 
         /**
+         * Destroy method for Vulkan swapchain.
+         */
+        void destroySwapchain();
+
+        /**
          * Recreates the swapchain after a window resize.
          */
         bool recreateSwapchain();
+
+        /**
+         * Resize Rose coordinates while preserving animation state.
+         */
+        void resizeRose(int oldWidth, int oldHeight);
 
         /**
          * Provides a binary shader from app resources folder.
@@ -177,8 +227,6 @@ class Canvas {
         unsigned mCanvasWidth{0};
         unsigned mCanvasHeight{0};
 
-        chrono::steady_clock::time_point mStartTime{chrono::steady_clock::now()};
-
         // Control Buttons.
         vector<Button*> mButtons;
 
@@ -188,12 +236,16 @@ class Canvas {
         MoveButton* mMoveButton = nullptr;
         SizeButton* mSizeButton = nullptr;
 
-        // Button rendering.
-        VkPipelineLayout mButtonPipelineLayout{VK_NULL_HANDLE};
-        VkPipeline mButtonPipeline{VK_NULL_HANDLE};
+        // Rubberband overlay.
+        QRect mResizeRubberband;
+        bool mShowResizeRubberband = false;
 
-        VkShaderModule mButtonVertShaderModule{VK_NULL_HANDLE};
-        VkShaderModule mButtonFragShaderModule{VK_NULL_HANDLE};
+        // Overlay rendering.
+        VkPipelineLayout mOverlayPipelineLayout{VK_NULL_HANDLE};
+        VkPipeline mOverlayPipeline{VK_NULL_HANDLE};
+
+        VkShaderModule mOverlayVertShaderModule{VK_NULL_HANDLE};
+        VkShaderModule mOverlayFragShaderModule{VK_NULL_HANDLE};
 
         // Vulkan Canvas Core Objects.
         VkInstance       mInstance{VK_NULL_HANDLE};
